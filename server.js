@@ -200,13 +200,14 @@ async function allData() {
     vix:'^VIX', eurusd:'EURUSD=X', gbpusd:'GBPUSD=X', usdjpy:'JPY=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
   };
   const keys=Object.keys(symbols);
-  const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
+  const vals=await mapLimit(keys,6,k=>safeYahoo(symbols[k]));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
   const [fxResults,newsResults,macroResults]=await Promise.all([
     Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
     Promise.allSettled([
       cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
-      cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000)
+      cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
+      cached('rss:google-tr',()=>rss('https://news.google.com/rss/search?q=borsa+OR+enflasyon+OR+faiz+OR+alt%C4%B1n+OR+petrol+OR+Fed&hl=tr&gl=TR&ceid=TR%3Atr','Google News · Türkçe'),300000)
     ]),
     Promise.allSettled([
       safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
@@ -216,7 +217,7 @@ async function allData() {
     ])
   ]);
   const usdtry=fxResults[0],eurtry=fxResults[1],cnbc=newsResults[0],bbc=newsResults[1];
-  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
+  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[]),...(newsResults[2].status==='fulfilled'?newsResults[2].value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i).slice(0,10);
   const news=await mapLimit(rawNews,1,async n=>{
     const marker='\n\n###SUMMARY###\n';
     const title=String(n.title||'').trim().slice(0,180);
