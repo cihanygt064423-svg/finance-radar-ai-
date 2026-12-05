@@ -135,7 +135,7 @@ async function evdsSeries(code, formula=0) {
 }
 async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
 async function safeTurkeyCpi() {
-  const evds=await safeTurkeyCpi();
+  const evds=await safeEvds('TP.TUKFIY2025.GENEL',3);
   if(evds.ok) return evds;
   try {
     return await cached('tcmb:cpi-page',async()=>{
@@ -174,7 +174,7 @@ async function allData() {
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
     safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
-    safeEvds('TP.APIFON4',0),safeEvds('TP.TUKFIY2025.GENEL',3)
+    safeEvds('TP.APIFON4',0),safeTurkeyCpi()
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,2,async n=>{
