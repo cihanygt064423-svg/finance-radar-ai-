@@ -17,7 +17,7 @@
     .span-3{grid-column:span 3}.span-4{grid-column:span 4}.span-5{grid-column:span 5}.span-7{grid-column:span 7}.span-8{grid-column:span 8}.span-12{grid-column:span 12}
     .cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}.card h3{font-size:13px;margin:0;font-weight:700}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:20px}
     .metric{font-size:21px;font-weight:750;letter-spacing:-.5px}.muted{color:var(--muted);font-size:11px}.placeholder{color:#b3c1d2;font-size:12px;margin-top:8px}.line{height:1px;background:var(--line);margin:13px 0}
-    .rows{display:grid;gap:10px}.rowitem{display:flex;justify-content:space-between;gap:10px;font-size:12px}.rowitem span:first-child{color:#c2cede}.pending{color:var(--amber);font-size:10px}
+    .rows{display:grid;gap:10px}.rowitem{display:flex;justify-content:space-between;gap:10px;font-size:12px}.rowitem span:first-child{color:#c2cede}.valueblock{text-align:right;min-width:0}.valueblock small{display:block;color:var(--muted);font-size:9px;line-height:1.35;max-width:230px}.pending{color:var(--amber);font-size:10px}
     .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.module{background:#101a29;border:1px solid var(--line);border-radius:12px;padding:12px}.module b{display:block;font-size:12px;margin-bottom:3px}.module small{color:var(--muted);font-size:10px}
     .notice{border-left:3px solid var(--amber);padding:10px 12px;background:#211f1b;border-radius:0 10px 10px 0;color:#d8c8aa;font-size:11px}
     footer{margin-top:18px;color:#71839b;font-size:10px;text-align:center}
@@ -47,11 +47,11 @@
       <article class="card span-7">
         <div class="cardhead"><h3>Piyasa radarı</h3><span class="tag">Takip listesi</span></div>
         <div class="rows">
-          <div class="rowitem"><span>Bitcoin</span><b id="btc" class="pending">—</b></div><div class="rowitem"><span>Ethereum</span><b id="eth" class="pending">—</b></div>
-          <div class="rowitem"><span>Ons altın vadeli (COMEX)</span><b id="gold-oz" class="pending">—</b></div>
-          <div class="rowitem"><span>Brent petrol</span><b id="brent" class="pending">—</b></div>
-          <div class="rowitem"><span>S&P 500</span><b id="sp500" class="pending">—</b></div><div class="rowitem"><span>Nasdaq</span><b id="nasdaq" class="pending">—</b></div><div class="rowitem"><span>DAX</span><b id="dax" class="pending">—</b></div>
-          <div class="rowitem"><span>EUR/USD</span><b id="eurusd" class="pending">—</b></div><div class="rowitem"><span>DXY</span><b id="dxy" class="pending">—</b></div>
+          <div class="rowitem"><span>Bitcoin</span><div class="valueblock"><b id="btc" class="pending">—</b><small id="btc-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Ethereum</span><div class="valueblock"><b id="eth" class="pending">—</b><small id="eth-meta">Kaynak bekleniyor</small></div></div>
+          <div class="rowitem"><span>Ons altın vadeli (COMEX)</span><div class="valueblock"><b id="gold-oz" class="pending">—</b><small id="gold-oz-meta">Kaynak bekleniyor</small></div></div>
+          <div class="rowitem"><span>Brent petrol</span><div class="valueblock"><b id="brent" class="pending">—</b><small id="brent-meta">Kaynak bekleniyor</small></div></div>
+          <div class="rowitem"><span>S&P 500</span><div class="valueblock"><b id="sp500" class="pending">—</b><small id="sp500-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Nasdaq</span><div class="valueblock"><b id="nasdaq" class="pending">—</b><small id="nasdaq-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>DAX</span><div class="valueblock"><b id="dax" class="pending">—</b><small id="dax-meta">Kaynak bekleniyor</small></div></div>
+          <div class="rowitem"><span>EUR/USD</span><div class="valueblock"><b id="eurusd" class="pending">—</b><small id="eurusd-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>DXY</span><div class="valueblock"><b id="dxy" class="pending">—</b><small id="dxy-meta">Kaynak bekleniyor</small></div></div>
         </div>
         <div class="line"></div><div class="muted">Takip listesi ve eşik bazlı alarm sistemi sonraki aşamada etkinleştirilecek.</div>
       </article>
@@ -104,11 +104,11 @@ const fmt=(v,d=2)=>new Intl.NumberFormat("tr-TR",{minimumFractionDigits:d,maximu
 function put(id,s){const e=document.getElementById(id);if(e)e.textContent=s;}
 async function loadDashboard(){try{
 const r=await fetch("/api/dashboard",{cache:"no-store"});if(!r.ok)throw Error("api");const d=await r.json(),m=d.market||{};
-const show=(k,id,meta)=>{const x=m[k];put(id,x&&x.ok?fmt(x.price,2):"—");if(meta){const parts=[];if(x&&x.ok){if(x.change!==null)parts.push((x.change>=0?"+":"")+fmt(x.change,2)+"%");if(x.source)parts.push(x.source);if(x.time)parts.push("Piyasa zamanı "+new Date(x.time).toLocaleString("tr-TR"));else if(x.date)parts.push("Veri tarihi "+x.date);}put(meta,x&&x.ok?parts.join(" · "):"Kaynak şu an veri vermiyor");}};
-show("bist100","bist100","bist100-meta");show("usdtry","usdtry","usdtry-meta");show("eurtry","eurtry","eurtry-meta");show("btc","btc");show("eth","eth");show("gold","gold-oz");show("brent","brent");show("sp500","sp500");show("nasdaq","nasdaq");show("dax","dax");show("eurusd","eurusd");show("dxy","dxy");
+const show=(k,id,meta)=>{const x=m[k];put(id,x&&x.ok?fmt(x.price,2):"—");if(meta){const parts=[];if(x&&x.ok){if(x.change!==null)parts.push((x.change>=0?"+":"")+fmt(x.change,2)+"%");if(x.source)parts.push(x.source);if(x.currency)parts.push(x.currency);if(x.time)parts.push("Piyasa zamanı "+new Date(x.time).toLocaleString("tr-TR"));else if(x.date)parts.push("Veri tarihi "+x.date);}put(meta,x&&x.ok?parts.join(" · "):"Kaynak şu an veri vermiyor");}};
+show("bist100","bist100","bist100-meta");show("usdtry","usdtry","usdtry-meta");show("eurtry","eurtry","eurtry-meta");show("btc","btc","btc-meta");show("eth","eth","eth-meta");show("gold","gold-oz","gold-oz-meta");show("brent","brent","brent-meta");show("sp500","sp500","sp500-meta");show("nasdaq","nasdaq","nasdaq-meta");show("dax","dax","dax-meta");show("eurusd","eurusd","eurusd-meta");show("dxy","dxy","dxy-meta");
 const fx=m.usdtry;const oz=m.gold;
 put("gramgold",fx&&fx.ok&&oz&&oz.ok?fmt(oz.price*fx.price/31.1034768,2):"—");
-put("gold-meta",fx&&fx.ok&&oz&&oz.ok?"Ons altın × USD/TRY · yaklaşık gram fiyatı":"Kur veya altın kaynağı bekleniyor");
+put("gold-meta",fx&&fx.ok&&oz&&oz.ok?["Yaklaşık hesap: COMEX ons altın × USD/TRY / 31,1034768","Yerel prim ve makas hariç",oz.source,oz.time?"Altın zamanı "+new Date(oz.time).toLocaleString("tr-TR"):"",fx.source,fx.date?"Kur tarihi "+fx.date:""].filter(Boolean).join(" · "):"Kur veya altın kaynağı bekleniyor");
 const q=d.macro||{},mv=(x,u)=>x&&x.ok?fmt(x.value,2)+u+" · "+(x.source||"Kaynak belirtilmedi")+" · "+(x.date||"Tarih belirtilmedi"):"Veri alınamadı";
 put("macro-cpi",mv(q.cpi,""));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));put("macro-euro-cpi",mv(q.euroInflation,"%"));put("macro-ecb-rate",mv(q.euroRate,"%"));put("macro-tr-cpi",mv(q.turkeyInflation,"%"));put("macro-tr-funding",mv(q.turkeyFunding,"%"));
 const an=d.analysis||{};put("analysis-headline",an.headline||"Değerlendirme oluşturulamadı");const ad=document.getElementById("analysis-details");if(ad){ad.innerHTML="";(an.details||[]).forEach(t=>{const p=document.createElement("div");p.className="rowitem";p.textContent=t;ad.append(p);});}put("analysis-method",an.method||"Analiz verisi bekleniyor.");
