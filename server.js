@@ -117,7 +117,7 @@ async function ecbSeries(flow, key, label) {
 }
 async function safeEcb(flow,key,label){try{return {ok:true,...await ecbSeries(flow,key,label)};}catch(e){return {ok:false,error:'ECB veri kaynağına ulaşılamadı'};}}
 async function evdsSeries(code, formula=0) {
-  if(!process.env.EVDS_API_KEY) return {ok:false,error:'EVDS_API_KEY gerekli'};
+  if(!process.env.EVDS_API_KEY) return {ok:false,error:'TCMB EVDS API anahtarı gerekli'};
   return cached('evds:'+code+':'+formula,async()=>{
     const now=new Date(), pad=n=>String(n).padStart(2,'0');
     const end=pad(now.getDate())+'-'+pad(now.getMonth()+1)+'-'+now.getFullYear();
