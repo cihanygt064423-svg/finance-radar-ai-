@@ -66,7 +66,24 @@ async function fred(id) {
   return {value:Number(value),date,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
 async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false};} }
-async function mapLimit(items, limit, fn) {\n  const out=new Array(items.length); let next=0;\n  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;out[i]=await fn(items[i],i);}}));\n  return out;\n}\nfunction buildMarketAssessment(market,macro) {\n  const items=[];\n  const add=(label,key)=>{const x=market[key];if(x&&x.ok&&Number.isFinite(x.change))items.push({label,change:x.change});};\n  add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('DAX','dax');add('Ons altın','gold');add('Brent petrol','brent');add('Bitcoin','btc');\n  if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için en az bir piyasa göstergesinin değişim verisi gerekli.'],method:'Şeffaf eşik kuralları; üretken yapay zekâ değildir.'};\n  const avg=items.reduce((a,x)=>a+x.change,0)/items.length;\n  const best=[...items].sort((a,b)=>b.change-a.change)[0],worst=[...items].sort((a,b)=>a.change-b.change)[0];\n  const tone=avg>0.35?'pozitif':avg< -0.35?'negatif':'karışık / yatay';\n  const details=[`Takip edilen ${items.length} göstergenin ortalama günlük değişimi: ${avg>=0?'+':''}${avg.toFixed(2)}%.`,`En güçlü görünüm: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf görünüm: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];\n  if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut Fed politika faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);\n  return {status:'ok',headline:`Genel görünüm: ${tone}`,details,method:'Fiyat değişimlerine dayalı kural tabanlı özet; haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};\n}\nasync function allData() {
+async function mapLimit(items, limit, fn) {
+  const out=new Array(items.length); let next=0;
+  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;out[i]=await fn(items[i],i);}}));
+  return out;
+}
+function buildMarketAssessment(market,macro) {
+  const items=[];
+  const add=(label,key)=>{const x=market[key];if(x&&x.ok&&Number.isFinite(x.change))items.push({label,change:x.change});};
+  add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('DAX','dax');add('Ons altın','gold');add('Brent petrol','brent');add('Bitcoin','btc');
+  if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için en az bir piyasa göstergesinin değişim verisi gerekli.'],method:'Şeffaf eşik kuralları; üretken yapay zekâ değildir.'};
+  const avg=items.reduce((a,x)=>a+x.change,0)/items.length;
+  const best=[...items].sort((a,b)=>b.change-a.change)[0],worst=[...items].sort((a,b)=>a.change-b.change)[0];
+  const tone=avg>0.35?'pozitif':avg< -0.35?'negatif':'karışık / yatay';
+  const details=[`Takip edilen ${items.length} göstergenin ortalama günlük değişimi: ${avg>=0?'+':''}${avg.toFixed(2)}%.`,`En güçlü görünüm: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf görünüm: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];
+  if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut Fed politika faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);
+  return {status:'ok',headline:`Genel görünüm: ${tone}`,details,method:'Fiyat değişimlerine dayalı kural tabanlı özet; haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};
+}
+async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
     nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
