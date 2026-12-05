@@ -93,6 +93,19 @@ async function frankfurter(base, quote) {
   },300000);
 }
 async function safeFx(base, quote) {try{return {ok:true,...await frankfurter(base,quote)};}catch(e){return {ok:false,error:'Kur kaynağı yanıt vermedi'};}}
+async function biquoteFx(symbol) {
+  return cached('biquote:tick:'+symbol,async()=>{
+    const j=await fetchJson('https://biquote.io/api/'+encodeURIComponent(symbol));
+    const price=Number(j.mid);
+    const time=j.timestamp||j.lastQuoteAt||null;
+    if(!Number.isFinite(price)||!time) throw new Error('Canlı kur verisi eksik');
+    return {price,change:Number.isFinite(Number(j.dayDiffPercent))?Number(j.dayDiffPercent):null,currency:'TRY',time,source:'biquote / ScoreCM · '+symbol,bid:Number(j.bid)||null,ask:Number(j.ask)||null,marketState:j.marketState||'unknown',stale:!!j.stale,quoteAgeSeconds:Number.isFinite(Number(j.quoteAgeSeconds))?Number(j.quoteAgeSeconds):null};
+  },15000);
+}
+async function bestFx(base,quote,symbol) {
+  try{return {ok:true,...await biquoteFx(symbol)};}
+  catch(e){try{return {ok:true,...await frankfurter(base,quote),source:'Frankfurter · günlük referans kur (canlı kaynak yok)'};}catch(_){return {ok:false,error:'Kur kaynağı yanıt vermedi'};}}
+}
 async function fred(id) {
   const csv=await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+encodeURIComponent(id));
   const rows=csv.trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(x=>x[1]&&x[1]!=='.'&&Number.isFinite(Number(x[1])));
@@ -314,7 +327,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
           const requestBody={
             systemInstruction:{parts:[{text:systemPrompt}]},
             contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:1400,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
+            generationConfig:{maxOutputTokens:3200,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
           };
           const payloadBytes=Buffer.byteLength(JSON.stringify(requestBody));
           console.log('[ai] Gemini request started: '+payloadBytes+' bytes');
@@ -398,7 +411,7 @@ async function allData() {
   market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
   market.usMovers={gainers:rankMovers(usResults).slice(0,10),losers:rankMovers(usResults).slice(-10).reverse(),coverage:market.usStocks.length,total:usSymbols.length};
   const [fxResults,newsResults,macroResults]=await Promise.all([
-    Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
+    Promise.allSettled([bestFx('USD','TRY','USDTRY'),bestFx('EUR','TRY','EURTRY')]),
     Promise.allSettled([
       cached('rss:bloomberght',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT · Türkçe'),300000),
       cached('rss:trt-ekonomi',()=>rss('https://www.trthaber.com/ekonomi_articles.rss','TRT Haber Ekonomi · Türkçe'),300000),
