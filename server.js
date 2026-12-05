@@ -258,7 +258,7 @@ function freshness(record,maxHours) {
 function buildDataQuality(market,macro) {
   const checks=[];
   const add=(label,record,maxHours)=>{if(record&&record.ok&&Number.isFinite(record.price)){const f=freshness(record,maxHours);checks.push({label,...f});}};
-  for(const [key,label] of [['bist100','BIST 100'],['sp500','S&P 500'],['nasdaq','Nasdaq'],['vix','VIX'],['gold','Ons altın'],['silver','Gümüş'],['brent','Brent'],['btc','Bitcoin'],['dxy','DXY']]) add(label,market[key],key==='btc'?36:120);
+  for(const [key,label] of [['bist100','BIST 100'],['sp500','S&P 500'],['nasdaq','Nasdaq'],['vix','VIX'],['gold','COMEX ons altın vadeli'],['silver','Gümüş'],['brent','Brent'],['btc','Bitcoin'],['dxy','DXY']]) add(label,market[key],key==='btc'?36:120);
   add('USD/TRY',market.usdtry,120); add('EUR/TRY',market.eurtry,120);
   const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
   const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,120)}));
@@ -392,7 +392,7 @@ async function allData() {
   const assetDefs=[
     {key:'usdtry',symbol:'USDTRY=X',name:'ABD doları / Türk lirası',category:'Döviz'},
     {key:'eurtry',symbol:'EURTRY=X',name:'Euro / Türk lirası',category:'Döviz'},
-    {key:'gold',symbol:'GC=F',name:'Ons altın',category:'Altın'},
+    {key:'gold',symbol:'GC=F',name:'COMEX ons altın vadeli',category:'Altın'},
     {key:'silver',symbol:'SI=F',name:'Ons gümüş',category:'Altın'},
     {key:'eurusd',symbol:'EURUSD=X',name:'EUR/USD',category:'Döviz'},
     {key:'dxy',symbol:'DX-Y.NYB',name:'Dolar endeksi (DXY)',category:'Döviz'},
@@ -432,7 +432,7 @@ async function allData() {
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
   market.assetSignals=assetResults.filter(x=>x&&x.ok).map(x=>{
     const live=market[x.key];
-    return {...x,price:live&&live.ok?live.price:x.price,change1d:live&&live.ok&&Number.isFinite(live.change)?live.change:x.change1d,currency:live&&live.ok?live.currency:x.currency};
+    return {...x,price:live&&live.ok?live.price:x.price,change1d:live&&live.ok&&Number.isFinite(live.change)?live.change:x.change1d,currency:live&&live.ok?live.currency:x.currency,time:live&&live.ok?live.time:x.time,source:live&&live.ok?('Anlık fiyat: '+live.source+'; teknik göstergeler: Yahoo Finance OHLCV'):x.source};
   });
   const goldSignal=market.assetSignals.find(x=>x.key==='gold'),fxSignal=market.assetSignals.find(x=>x.key==='usdtry');
   if(goldSignal&&fxSignal&&Number.isFinite(goldSignal.price)&&Number.isFinite(fxSignal.price)){
