@@ -58,6 +58,27 @@
         <div class="line"></div><div class="muted">Takip listesi ve eşik bazlı alarm sistemi sonraki aşamada etkinleştirilecek.</div>
       </article>
 
+      <article class="card span-12">
+        <div class="cardhead"><h3>Hisse fırsat radarı</h3><span class="tag">BIST ve ABD ayrı · günlük değişim</span></div>
+        <div class="grid" style="gap:12px">
+          <section class="card span-6" style="background:#101a29">
+            <div class="cardhead"><h3>Borsa İstanbul</h3><span class="tag" id="bist-coverage">Veri bekleniyor</span></div>
+            <div class="grid" style="gap:10px">
+              <div class="span-6"><b style="font-size:12px;color:#75d6ad">En çok yükselen 10</b><div id="bist-gainers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
+              <div class="span-6"><b style="font-size:12px;color:#f08b8b">En çok düşen 10</b><div id="bist-losers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
+            </div>
+          </section>
+          <section class="card span-6" style="background:#101a29">
+            <div class="cardhead"><h3>ABD borsaları · NYSE / Nasdaq</h3><span class="tag" id="us-coverage">Veri bekleniyor</span></div>
+            <div class="grid" style="gap:10px">
+              <div class="span-6"><b style="font-size:12px;color:#75d6ad">En çok yükselen 10</b><div id="us-gainers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
+              <div class="span-6"><b style="font-size:12px;color:#f08b8b">En çok düşen 10</b><div id="us-losers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
+            </div>
+          </section>
+        </div>
+        <div class="placeholder">Listeler 30 BIST ve 30 büyük/likit ABD hissesinden oluşan takip evrenini karşılaştırır; tüm borsaların eksiksiz taraması değildir. Sıralama günlük fiyat değişimine göredir.</div>
+      </article>
+
       <article class="card span-5">
         <div class="cardhead"><h3>Haber akışı</h3><span class="tag">Yalnızca Türkçe kaynaklar</span></div>
         <div id="news-list" class="rows"><div class="notice">Haber akışı yükleniyor.</div></div>
@@ -123,7 +144,7 @@ show("silver","silver","silver-meta");show("copper","copper","copper-meta");show
 const fx=m.usdtry;const oz=m.gold;
 put("gramgold",fx&&fx.ok&&oz&&oz.ok?fmt(oz.price*fx.price/31.1034768,2):"—");
 put("gold-meta",fx&&fx.ok&&oz&&oz.ok?["Yaklaşık hesap: COMEX ons altın × USD/TRY / 31,1034768","Yerel prim ve makas hariç",oz.source,oz.time?"Altın zamanı "+new Date(oz.time).toLocaleString("tr-TR"):"",fx.source,fx.date?"Kur tarihi "+fx.date:""].filter(Boolean).join(" · "):"Kur veya altın kaynağı bekleniyor");
-const q=d.macro||{},mv=(x,u)=>x&&x.ok?fmt(x.value,2)+u+" · "+(x.source||"Kaynak belirtilmedi")+" · "+(x.date||"Tarih belirtilmedi"):x&&x.error?x.error:"Veri alınamadı";
+const renderMovers=(id,rows)=>{const el=document.getElementById(id);if(!el)return;el.innerHTML="";if(!rows||!rows.length){el.textContent="Bu piyasa için yeterli veri alınamadı.";return;}rows.forEach((x,i)=>{const row=document.createElement("div");row.className="rowitem";row.style.cssText="font-size:11px;align-items:center";const name=document.createElement("b");name.textContent=(i+1)+". "+x.symbol.replace(".IS","");const val=document.createElement("span");val.textContent=(x.change1d>=0?"+":"")+fmt(x.change1d,2)+"%";val.style.cssText="font-weight:700;color:"+(x.change1d>=0?"#75d6ad":"#f08b8b");row.append(name,val);el.append(row);});};const bm=m.bistMovers||{},um=m.usMovers||{};renderMovers("bist-gainers",bm.gainers);renderMovers("bist-losers",bm.losers);renderMovers("us-gainers",um.gainers);renderMovers("us-losers",um.losers);put("bist-coverage","Veri: "+(bm.coverage||0)+"/"+(bm.total||30));put("us-coverage","Veri: "+(um.coverage||0)+"/"+(um.total||30));const q=d.macro||{},mv=(x,u)=>x&&x.ok?fmt(x.value,2)+u+" · "+(x.source||"Kaynak belirtilmedi")+" · "+(x.date||"Tarih belirtilmedi"):x&&x.error?x.error:"Veri alınamadı";
 put("macro-cpi",mv(q.cpi,"%"));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));put("macro-euro-cpi",mv(q.euroInflation,"%"));put("macro-ecb-rate",mv(q.euroRate,"%"));put("macro-tr-cpi",mv(q.turkeyInflation,"%"));put("macro-tr-funding",mv(q.turkeyFunding,"%"));put("macro-gdp",mv(q.usGdp,"%"));put("macro-payroll",mv(q.usPayroll," bin"));put("macro-claims",mv(q.usClaims," bin"));put("macro-curve",mv(q.usCurve,"%"));put("macro-pce",mv(q.usPce,""));put("macro-indpro",mv(q.usIndustrialProduction,""));put("macro-retail",mv(q.usRetailSales," milyon USD"));put("macro-sentiment",mv(q.usSentiment," puan"));
 const ai=d.aiAnalysis||{};put("ai-status",ai.status==="ok"?"AI bağlı":ai.status==="needs_key"?"API anahtarı gerekli":"AI bağlantı hatası");put("ai-headline",ai.headline||"AI analizi üretilemedi");put("ai-text",ai.text||((ai.details||[]).join(" ")+(ai.error?" · "+ai.error:"")));
 const an=d.analysis||{};put("analysis-headline",an.headline||"Değerlendirme oluşturulamadı");const ad=document.getElementById("analysis-details");if(ad){ad.innerHTML="";(an.details||[]).forEach(t=>{const p=document.createElement("div");p.className="rowitem";p.textContent=t;ad.append(p);});}put("analysis-method",an.method||"Analiz verisi bekleniyor.");
