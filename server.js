@@ -449,20 +449,53 @@ let calendarCache={at:0,value:null};
 async function translateCalendarName(name) {
   const original=String(name||'').trim();
   if(!original) return {translatedName:original,translationStatus:'unavailable'};
-  try {
-    const memoryUrl='https://api.mymemory.translated.net/get?q='+encodeURIComponent(original.slice(0,450))+'&langpair=en|tr';
-    const memory=await fetchJson(memoryUrl);
-    const candidate=memory&&memory.responseStatus===200&&memory.responseData&&memory.responseData.translatedText;
-    if(candidate&&String(candidate).trim()&&!/MYMEMORY WARNING|PLEASE SELECT|QUERY LENGTH LIMIT/i.test(candidate)) {
-      return {translatedName:decode(String(candidate)),translationStatus:'translated'};
-    }
-  } catch(e) {}
+  const normalized=original.toLowerCase().replace(/[’']/g,"'").replace(/\\s+/g,' ').trim();
+  const known=[
+    [/consumer price index|\\bcpi\\b.*(yoy|mom|annual|monthly)|inflation rate/i,'Tüketici Fiyat Endeksi / enflasyon'],
+    [/producer price index|\\bppi\\b/i,'Üretici Fiyat Endeksi'],
+    [/non.?farm payroll|nonfarm employment/i,'Tarım dışı istihdam'],
+    [/unemployment rate/i,'İşsizlik oranı'],
+    [/initial jobless claims|jobless claims/i,'İşsizlik maaşı başvuruları'],
+    [/federal funds rate|fed interest rate decision|interest rate decision/i,'Fed faiz kararı'],
+    [/gross domestic product|\\bgdp\\b/i,'Gayrisafi yurt içi hasıla (GSYH)'],
+    [/retail sales/i,'Perakende satışlar'],
+    [/industrial production/i,'Sanayi üretimi'],
+    [/pce price index|personal consumption expenditures/i,'Kişisel tüketim harcamaları fiyat endeksi (PCE)'],
+    [/consumer confidence/i,'Tüketici güveni'],
+    [/manufacturing pmi/i,'İmalat sektörü PMI'],
+    [/services pmi/i,'Hizmet sektörü PMI'],
+    [/purchasing managers.? index|\\bpmi\\b/i,'Satın alma yöneticileri endeksi (PMI)'],
+    [/trade balance/i,'Dış ticaret dengesi'],
+    [/current account/i,'Cari işlemler dengesi'],
+    [/housing starts/i,'Konut başlangıçları'],
+    [/building permits/i,'İnşaat izinleri'],
+    [/durable goods orders/i,'Dayanıklı mal siparişleri'],
+    [/crude oil inventories/i,'Ham petrol stokları'],
+    [/central bank.*decision|monetary policy decision/i,'Merkez bankası para politikası kararı']
+  ];
+  for(const [pattern,label] of known) if(pattern.test(normalized)) {
+    const suffix=original.match(/(yoy|mom|qoq|y\/y|m\/m|q\/q|annual|monthly|quarterly)/i);
+    return {translatedName:label+(suffix?' · '+suffix[0].toUpperCase():''),translationStatus:'translated'};
+  }
+  const usable=value=>{
+    const candidate=String(value||'').trim();
+    if(!candidate || candidate.toLowerCase()===original.toLowerCase()) return '';
+    return candidate;
+  };
   try {
     const googleUrl='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(original.slice(0,450));
     const result=await fetchJson(googleUrl);
     const chunks=Array.isArray(result)&&Array.isArray(result[0])?result[0]:[];
-    const translated=chunks.map(x=>Array.isArray(x)?String(x[0]||''):'').join('').trim();
+    const translated=usable(chunks.map(x=>Array.isArray(x)?String(x[0]||''):'').join(''));
     if(translated) return {translatedName:translated,translationStatus:'translated'};
+  } catch(e) {}
+  try {
+    const memoryUrl='https://api.mymemory.translated.net/get?q='+encodeURIComponent(original.slice(0,450))+'&langpair=en|tr';
+    const memory=await fetchJson(memoryUrl);
+    const translated=usable(memory&&memory.responseStatus===200&&memory.responseData&&memory.responseData.translatedText);
+    if(translated && !/MYMEMORY WARNING|PLEASE SELECT|QUERY LENGTH LIMIT/i.test(translated)) {
+      return {translatedName:decode(translated),translationStatus:'translated'};
+    }
   } catch(e) {}
   return {translatedName:original,translationStatus:'original'};
 }
