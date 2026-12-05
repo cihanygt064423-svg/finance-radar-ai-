@@ -44,11 +44,14 @@ async function translateToTurkish(text) {
   return cached('tr:'+clean,async()=>{
     const primaryText=clean.slice(0,700);
     try {
-      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
+      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
       const data=await fetchJson(url);
       const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
       if(translated) return translated;
-    } catch(e) {}
+      console.warn('[translation] Google returned empty result');
+    } catch(e) {
+      console.warn('[translation] Google failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
+    }
     let fallbackText='';
     for(const ch of clean) {
       if(Buffer.byteLength(fallbackText+ch,'utf8')>400) break;
@@ -56,9 +59,18 @@ async function translateToTurkish(text) {
     }
     if(!fallbackText) throw new Error('Çevrilecek metin boş');
     const fallback='https://api.mymemory.translated.net/get?q='+encodeURIComponent(fallbackText)+'&langpair=en|tr';
-    const data=await fetchJson(fallback);
+    let data;
+    try {
+      data=await fetchJson(fallback);
+    } catch(e) {
+      console.warn('[translation] MyMemory request failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
+      throw new Error('Çeviri sağlayıcılarına ulaşılamadı');
+    }
     const translated=data && data.responseData && data.responseData.translatedText;
-    if(!translated || Number(data.responseStatus)!==200) throw new Error('Çeviri alınamadı');
+    if(!translated || Number(data.responseStatus)!==200) {
+      console.warn('[translation] MyMemory rejected request:',data && data.responseStatus, data && data.responseDetails ? String(data.responseDetails).slice(0,120) : '');
+      throw new Error('MyMemory çeviri yanıtı geçersiz');
+    }
     return translated;
   },86400000);
 }
@@ -184,7 +196,7 @@ async function allData() {
     safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS')
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
-  const news=await mapLimit(rawNews,2,async n=>{
+  const news=await mapLimit(rawNews,1,async n=>{
     const [titleResult,summaryResult]=await Promise.allSettled([
       translateToTurkish(n.title),
       translateToTurkish(String(n.summary||'').slice(0,500))
