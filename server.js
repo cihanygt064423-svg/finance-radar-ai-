@@ -38,6 +38,15 @@ async function rss(url, source) {
   }).filter(x=>x.title&&x.link);
   return items;
 }
+async function frankfurter(base, quote) {
+  return cached('fx:'+base+':'+quote, async()=>{
+    const j=await fetchJson('https://api.frankfurter.dev/v1/latest?base='+encodeURIComponent(base)+'&symbols='+encodeURIComponent(quote));
+    const price=Number(j.rates && j.rates[quote]);
+    if(!Number.isFinite(price)) throw new Error('Kur bulunamadı');
+    return {price,change:null,currency:quote,time:j.date+'T00:00:00Z',source:'Frankfurter · günlük referans kur'};
+  },300000);
+}
+async function safeFx(base, quote) {try{return {ok:true,...await frankfurter(base,quote)};}catch(e){return {ok:false,error:'Kur kaynağı yanıt vermedi'};}}
 async function fred(id) {
   const csv=await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+encodeURIComponent(id));
   const lines=csv.trim().split(/\r?\n/), last=lines.slice(1).reverse().find(x=>x.split(',')[1] && x.split(',')[1]!=='.');
@@ -54,13 +63,13 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([
+  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([\n    safeFx('USD','TRY'),safeFx('EUR','TRY'),
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10')
   ]);
   const news=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
-  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
+  market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};\n  market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};\n  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
   return {updatedAt:new Date().toISOString(),market,news,macro,newsStatus:news.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
