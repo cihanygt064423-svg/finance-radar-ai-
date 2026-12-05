@@ -12,9 +12,12 @@ async function fetchText(url) {
 }
 async function fetchJson(url) { return JSON.parse(await fetchText(url)); }
 async function fetchJsonPost(url, body, headers={}) {
-  const r=await fetch(url,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json','User-Agent':'FinanceRadarAI/1.0',...headers},body:JSON.stringify(body)});
-  if(!r.ok) throw new Error('HTTP '+r.status);
-  return r.json();
+  const r=await fetch(url,{method:'POST',signal:AbortSignal.timeout(45000),headers:{'Content-Type':'application/json','User-Agent':'FinanceRadarAI/1.0',...headers},body:JSON.stringify(body)});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error('HTTP '+r.status+': '+(data.error&&data.error.message?String(data.error.message).slice(0,160):'AI sağlayıcı hatası'));
+  if(data.error) throw new Error('OpenRouter: '+String(data.error.message||'sağlayıcı yanıt hatası').slice(0,160));
+  if(data.choices&&data.choices[0]&&data.choices[0].error) throw new Error('Model: '+String(data.choices[0].error.message||'yanıt üretilemedi').slice(0,160));
+  return data;
 }
 async function cached(key, fn, ttl=TTL) {
   const old=cache.get(key); if(old && Date.now()-old.at<ttl) return old.value;
@@ -160,13 +163,16 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
     const result=await cached('ai:market-analysis-and-translation',async()=>{
       const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
         model:'openrouter/free',temperature:0.1,max_tokens:2600,
+        provider:{sort:'throughput'},
+        response_format:{type:'json_object'},
         messages:[
           {role:'system',content:'Finansal piyasa analisti ve İngilizce-Türkçe haber çevirmeni olarak çalış. Yalnızca verilen verileri kullan. Her haberin başlığını ve özetini anlamı koruyarak doğal Türkçeye çevir. Ardından fiyat hareketleri, risk iştahı, döviz, emtia, oynaklık ve makro göstergeleri birlikte değerlendir. Veri olmayan konuda çıkarım yapma. Kesin tahmin, al-sat emri veya yatırım tavsiyesi verme. SADECE geçerli JSON döndür; Markdown kullanma. Şema: {"analysis":"Türkçe analiz metni","translations":[{"index":0,"title":"Türkçe başlık","summary":"Türkçe özet"}]}. Her haber için translations kaydı oluştur.'},
           {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
         ]
       },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
-      const content=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content;
-      if(!content)throw new Error('AI sağlayıcısından boş yanıt');
+      const rawContent=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content;
+      const content=Array.isArray(rawContent)?rawContent.map(x=>x&&x.text?x.text:'').join(''):rawContent;
+      if(!content)throw new Error('AI sağlayıcısı içerik döndürmedi; model veya ücretsiz sağlayıcı yoğun olabilir');
       let parsed;
       try{parsed=JSON.parse(String(content).trim());}
       catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
