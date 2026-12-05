@@ -226,43 +226,63 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
   }
   return {status:'fallback',headline:'Otomatik hisse taraması · üretken AI bağlantısı beklemede',text:sections.join('\n\n')+'\n\nNot: Bu bölüm tüm alınabilen hisselerde SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString()};
 }
+function rankStocksForAi(rows,limit=20) {
+  const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
+  const score=x=>(x.price>x.sma20?2:0)+(x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50?2:0)+(x.rsi14>=50&&x.rsi14<=68?1:0)+(x.change5d>0?1:0)+(x.volumeRatio>=1?1:0);
+  const strong=[...usable].sort((a,b)=>score(b)-score(a)||(b.change5d||0)-(a.change5d||0)).slice(0,Math.ceil(limit*0.65));
+  const weak=[...usable].sort((a,b)=>score(a)-score(b)||(a.change5d||0)-(b.change5d||0)).slice(0,Math.floor(limit*0.35));
+  const seen=new Set();return [...strong,...weak].filter(x=>{if(seen.has(x.symbol))return false;seen.add(x.symbol);return true;}).slice(0,limit);
+}
 async function getAiAnalysis(market,macro,news,ruleBased) {
   if(!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'OpenRouter API anahtarı tanımlı değil.');
-  const compactMarket=Object.fromEntries(Object.entries(market).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time}:null]));
+  const compactMarket=Object.fromEntries(Object.entries(market).filter(([k])=>!['bistStocks','usStocks','assetSignals','stocks','bistMovers','usMovers'].includes(k)).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time,source:v.source}:null]));
   const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
-  const headlines=news.slice(0,12).map((n,index)=>({index,title:n.title,summary:n.summary,source:n.source}));
+  const headlines=(news||[]).slice(0,12).map((n,index)=>({index,title:n.translatedTitle||n.title,summary:n.translatedSummary||n.summary,source:n.source,published:n.published}));
+  const bistStocks=rankStocksForAi(market.bistStocks,20),usStocks=rankStocksForAi(market.usStocks,20);
+  const assetSignals=(market.assetSignals||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)).map(x=>({name:x.name,category:x.category,symbol:x.symbol,price:x.price,currency:x.currency,change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,atr14:x.atr14,high20:x.high20,low20:x.low20,volumeRatio:x.volumeRatio}));
   try {
-    const result=await cached('ai:market-analysis-and-translation',async()=>{
+    const result=await cached('ai:multi-asset-decision-analysis',async()=>{
       const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
-      let response=null, content='', lastError='AI sağlayıcısı içerik döndürmedi';
+      let content='',lastError='AI sağlayıcısı içerik döndürmedi',usedModel='';
       for(const model of models) {
         try {
           const candidate=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-            model,temperature:0.1,max_tokens:4500,
-            provider:{sort:'throughput'},
+            model,temperature:0.15,max_tokens:6000,
+            provider:{sort:'throughput',allow_fallbacks:true},
             messages:[
-              {role:'system',content:'Sen iki ayrı piyasa için hisse araştırma analistisin: Borsa İstanbul (BIST) ve ABD (NYSE/Nasdaq). Verileri asla birbirine karıştırma. Yalnızca sağlanan bistStocks ve usStocks verilerini kullan. Her piyasayı ayrı başlıkta değerlendir. Fiyat, günlük/5 günlük değişim, RSI14, SMA20/50, ATR14, 20 günlük tepe-dip ve hacim oranını dikkate al. Her hisse için AL, KADEMELİ AL, İZLE veya UZAK DUR sinyali seç; trend ve momentum desteklemiyorsa AL deme, RSI aşırı alımdaysa kovalamayı önermemelisin. Veri zayıfsa İZLE de. Önce BIST, sonra ABD için en fazla üç güçlü aday ve üç riskli hisseyi seç. Her hisse ayrı maddede: kod, karar, gerekçe, fiyat, yaklaşık destek/direnç ve ATR bazlı risk. Seviyeleri yalnızca verilen 20g tepe-dip ve ATR14 ile türet; veri yetersizse belirt. Günlükte çok yükselmiş hisseyi otomatik AL sayma; sert düşüşü de otomatik fırsat sayma. Çıktı sırası: BIST PİYASA GÖRÜNÜMÜ, BIST ALIM ADAYLARI, BIST UZAK DUR/İZLE, ABD PİYASA GÖRÜNÜMÜ, ABD ALIM ADAYLARI, ABD UZAK DUR/İZLE, RADARIN ÖZETİ. Kısa, net, maddeli Türkçe yaz. Kesin getiri vaadi veya kişiye özel portföy tavsiyesi verme. Risk ve zaman ufkunun önemli olduğunu belirt. Haberleri çevirme. Yalnızca geçerli JSON döndür: {"analysis":"satır sonları ve madde işaretleri içeren Türkçe metin","translations":[]}.'},
-              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:(market.bistStocks||[]).slice().sort((a,b)=>Math.abs(b.change1d||0)-Math.abs(a.change1d||0)).slice(0,15),usStocks:(market.usStocks||[]).slice().sort((a,b)=>Math.abs(b.change1d||0)-Math.abs(a.change1d||0)).slice(0,15),bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines:[],ruleBasedSummary:ruleBased})}
+              {role:'system',content:'Sen Finance Radar AI için çalışan kıdemli, çok varlıklı piyasa araştırma analistisin. Kullanıcıya genel piyasa özeti değil, açık ve gerekçeli işlem kararı üret. BIST, ABD hisseleri, döviz, altın/gümüş, petrol ve kriptoyu ayrı varlık sınıfları olarak değerlendir. SADECE verilen verileri kullan; eksik veriyi, güncelliği veya kaynağı belirsiz seviyeyi uydurma. Veri zamanı eskiyse bunu açıkça söyle. Her varlık için eylem seçenekleri: AL, KADEMELİ AL, SAT, BEKLE, UZAK DUR. SAT mevcut uzun pozisyonu azalt/çık anlamındadır; açığa satış veya kaldıraç önerme. Dövizde AL/SAT hangi para biriminin alınıp satıldığını açık yaz (ör. USD/TRY AL = TL karşılığında USD almak). Altında ons altın ile yaklaşık gram altın TL verisini birbirinden ayır; yerel makas/prim dahil değilse belirt. Her piyasayı ayrı değerlendir. Teknikte fiyatın SMA20/SMA50 konumu, RSI14, 5g momentum, ATR14, 20g tepe/dip ve hacim teyidini kullan. Makroda enflasyon, faiz, istihdam, büyüme ve tahvil eğrisini; haberlerde yalnızca verilen başlık/özetleri dikkate al. Bir günlük hareketi tek başına AL/SAT nedeni yapma. Çok yükselmiş varlığı kovalamayı önerme; düşmüş varlığı otomatik ucuz sayma. Açıkça karar ver: koşullar yeterliyse AL veya KADEMELİ AL de; değilse BEKLE/UZAK DUR de. Her öneride 1-4 hafta veya 1-3 ay vade, güven düzeyi (0-100), giriş bölgesi, hedef bölgesi, zarar-kes/geçersizlik seviyesi ve ana gerekçe ver. Bu seviyeler veriden hesaplanamıyorsa “belirlenemiyor” yaz, rakam uydurma. En fazla 8 öneri üret; BIST/ABD/döviz-altın-emtiayı dengeli kapsa. Önce en güçlü fırsatları, sonra SAT/UZAK DUR kararlarını sırala. Kişinin portföyünü ve risk profilini bilmediğini unutma; kesin kazanç vaadi verme. Yalnızca geçerli JSON döndür: {"analysis":"Türkçe, net piyasa görünümü ve bugün ne yapılmalı özeti","recommendations":[{"asset":"varlık adı/kodu","category":"BIST|ABD|Döviz|Altın|Emtia|Kripto","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı kısa gerekçe","risk":"ana risk"}],"portfolio_note":"portföy bilinmediği için pozisyon büyüklüğü konusunda kısa uyarı"}.'},
+              {role:'user',content:JSON.stringify({asOf:new Date().toISOString(),market:compactMarket,macro:compactMacro,assetSignals,bistStocks,usStocks,bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines,ruleBasedSummary:ruleBased})}
             ]
           },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
           const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
           const rawContent=message&&message.content;
           const textContent=Array.isArray(rawContent)?rawContent.map(x=>x&&x.text?x.text:'').join(''):rawContent;
-          if(textContent&&String(textContent).trim()) {response=candidate;content=String(textContent).trim();break;}
+          if(textContent&&String(textContent).trim()){content=String(textContent).trim();usedModel=candidate.model||model;break;}
           const choice=candidate&&candidate.choices&&candidate.choices[0];
-          lastError='Boş yanıt ('+model+', finish_reason='+(choice&&choice.finish_reason||'bilinmiyor')+', completion_tokens='+((candidate.usage&&candidate.usage.completion_tokens)||0)+')';
-        } catch(err) {lastError=String(err&&err.message||err).slice(0,160);if(lastError.includes('429')||/rate limit|quota/i.test(lastError))break;}
+          lastError='Boş yanıt ('+model+', finish_reason='+(choice&&choice.finish_reason||'bilinmiyor')+')';
+        } catch(err) {lastError=String(err&&err.message||err).slice(0,180);}
       }
       if(!content)throw new Error(lastError);
       let parsed;
-      try{parsed=JSON.parse(String(content).trim());}
+      try{parsed=JSON.parse(content);}
       catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
-      if(!parsed.analysis)throw new Error('AI yanıtında analiz alanı boş'); return {analysis:String(parsed.analysis),translations:Array.isArray(parsed.translations)?parsed.translations:[]};
-    },3600000);
-    return {status:'ok',headline:'AI piyasa değerlendirmesi',text:result.analysis,translations:result.translations,source:'OpenRouter · ücretsiz model',updatedAt:new Date().toISOString()};
+      if(!parsed.analysis)throw new Error('AI yanıtında analiz alanı boş');
+      const recommendations=Array.isArray(parsed.recommendations)?parsed.recommendations.slice(0,8):[];
+      return {analysis:String(parsed.analysis),recommendations,portfolioNote:String(parsed.portfolio_note||''),model:usedModel};
+    },900000);
+    const recommendationText=(result.recommendations||[]).map((r,i)=>{
+      const fields=[
+        (i+1)+'. '+String(r.action||'BEKLE').toUpperCase()+' · '+String(r.asset||'Varlık belirtilmedi')+' ('+String(r.category||'Piyasa')+')',
+        'Vade: '+String(r.horizon||'Belirtilmedi')+' · Güven: '+(Number.isFinite(Number(r.confidence))?Math.max(0,Math.min(100,Number(r.confidence)))+'/100':'Belirtilmedi'),
+        'Giriş: '+String(r.entry||'Belirlenemiyor')+' · Hedef: '+String(r.target||'Belirlenemiyor')+' · Zarar-kes/geçersizlik: '+String(r.stop||'Belirlenemiyor'),
+        'Gerekçe: '+String(r.reason||'Belirtilmedi')+' · Risk: '+String(r.risk||'Belirtilmedi')
+      ];return fields.join('\n');
+    }).join('\n\n');
+    const text=[result.analysis,recommendationText?'İŞLEM KARARLARI\n'+recommendationText:'',result.portfolioNote?'PORTFÖY NOTU\n'+result.portfolioNote:''].filter(Boolean).join('\n\n');
+    return {status:'ok',headline:'Üretken AI · çoklu varlık al/sat değerlendirmesi',text,source:'OpenRouter · ücretsiz model rotası',model:result.model,updatedAt:new Date().toISOString()};
   } catch(e) {
-    console.warn('[ai] analysis/translation failed:',e&&e.message?String(e.message).slice(0,140):'unknown');
-    return buildQuantFallback(market,'AI bağlantı hatası: '+(e&&e.message?String(e.message).slice(0,120):'AI isteği başarısız'));
+    console.warn('[ai] multi-asset analysis failed:',e&&e.message?String(e.message).slice(0,180):'unknown');
+    return buildQuantFallback(market,'Üretken AI şu an yanıt veremedi: '+(e&&e.message?String(e.message).slice(0,140):'AI isteği başarısız'));
   }
 }
 async function allData() {
@@ -278,10 +298,21 @@ async function allData() {
   const usSymbols=[
     ['AAPL','Apple'],['ABBV','AbbVie'],['ABT','Abbott'],['ACN','Accenture'],['ADBE','Adobe'],['AIG','American International Group'],['AMD','AMD'],['AMGN','Amgen'],['AMT','American Tower'],['AMZN','Amazon'],['AVGO','Broadcom'],['AXP','American Express'],['BA','Boeing'],['BAC','Bank of America'],['BK','BNY Mellon'],['BKNG','Booking Holdings'],['BLK','BlackRock'],['BMY','Bristol Myers Squibb'],['BRK-B','Berkshire Hathaway'],['C','Citigroup'],['CAT','Caterpillar'],['CHTR','Charter Communications'],['CL','Colgate-Palmolive'],['CMCSA','Comcast'],['COF','Capital One'],['COP','ConocoPhillips'],['COST','Costco'],['CRM','Salesforce'],['CSCO','Cisco'],['CVS','CVS Health'],['CVX','Chevron'],['DHR','Danaher'],['DIS','Disney'],['DOW','Dow'],['DUK','Duke Energy'],['EMR','Emerson Electric'],['EXC','Exelon'],['F','Ford'],['FDX','FedEx'],['GD','General Dynamics'],['GE','GE Aerospace'],['GEV','GE Vernova'],['GILD','Gilead Sciences'],['GM','General Motors'],['GOOGL','Alphabet'],['GOOG','Alphabet Class C'],['HONA','Honeywell Aerospace'],['GS','Goldman Sachs'],['HD','Home Depot'],['IBM','IBM'],['INTC','Intel'],['JNJ','Johnson & Johnson'],['JPM','JPMorgan Chase'],['KHC','Kraft Heinz'],['KO','Coca-Cola'],['LIN','Linde'],['LLY','Eli Lilly'],['LMT','Lockheed Martin'],['LOW','Lowe’s'],['MA','Mastercard'],['MCD','McDonald’s'],['MDLZ','Mondelez'],['MDT','Medtronic'],['META','Meta Platforms'],['MMM','3M'],['MO','Altria'],['MRK','Merck'],['MS','Morgan Stanley'],['MSFT','Microsoft'],['NEE','NextEra Energy'],['NFLX','Netflix'],['NKE','Nike'],['NVDA','Nvidia'],['ORCL','Oracle'],['PEP','PepsiCo'],['PFE','Pfizer'],['PG','Procter & Gamble'],['PM','Philip Morris'],['QCOM','Qualcomm'],['RTX','RTX'],['SBUX','Starbucks'],['SCHW','Charles Schwab'],['SO','Southern Company'],['SPG','Simon Property Group'],['T','AT&T'],['TGT','Target'],['TMO','Thermo Fisher'],['TMUS','T-Mobile'],['TSLA','Tesla'],['TXN','Texas Instruments'],['UNH','UnitedHealth'],['UNP','Union Pacific'],['UPS','UPS'],['USB','U.S. Bancorp'],['V','Visa'],['VZ','Verizon'],['WBA','Walgreens'],['WFC','Wells Fargo'],['WMT','Walmart'],['XOM','Exxon Mobil']
   ].map(([symbol,name])=>({symbol,name}));
-  const [vals,bistResults,usResults]=await Promise.all([
+  const assetDefs=[
+    {key:'usdtry',symbol:'USDTRY=X',name:'ABD doları / Türk lirası',category:'Döviz'},
+    {key:'eurtry',symbol:'EURTRY=X',name:'Euro / Türk lirası',category:'Döviz'},
+    {key:'gold',symbol:'GC=F',name:'Ons altın',category:'Altın'},
+    {key:'silver',symbol:'SI=F',name:'Ons gümüş',category:'Altın'},
+    {key:'eurusd',symbol:'EURUSD=X',name:'EUR/USD',category:'Döviz'},
+    {key:'dxy',symbol:'DX-Y.NYB',name:'Dolar endeksi (DXY)',category:'Döviz'},
+    {key:'brent',symbol:'BZ=F',name:'Brent petrol',category:'Emtia'},
+    {key:'btc',symbol:'BTC-USD',name:'Bitcoin',category:'Kripto'}
+  ];
+  const [vals,bistResults,usResults,assetResults]=await Promise.all([
     mapLimit(keys,12,k=>safeYahoo(symbols[k])),
     mapLimit(bistSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
-    mapLimit(usSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name}))
+    mapLimit(usSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
+    mapLimit(assetDefs,8,async x=>({...await safeYahooStock(x.symbol),name:x.name,category:x.category,key:x.key}))
   ]);
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
@@ -308,6 +339,14 @@ async function allData() {
   const news=rawNews.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
+  market.assetSignals=assetResults.filter(x=>x&&x.ok).map(x=>{
+    const live=market[x.key];
+    return {...x,price:live&&live.ok?live.price:x.price,change1d:live&&live.ok&&Number.isFinite(live.change)?live.change:x.change1d,currency:live&&live.ok?live.currency:x.currency};
+  });
+  const goldSignal=market.assetSignals.find(x=>x.key==='gold'),fxSignal=market.assetSignals.find(x=>x.key==='usdtry');
+  if(goldSignal&&fxSignal&&Number.isFinite(goldSignal.price)&&Number.isFinite(fxSignal.price)){
+    market.assetSignals.push({ok:true,key:'gramgold',symbol:'XAU/TRY',name:'Gram altın (yaklaşık TL)',category:'Altın',price:goldSignal.price*fxSignal.price/31.1034768,currency:'TRY',change1d:Number.isFinite(goldSignal.change1d)&&Number.isFinite(fxSignal.change1d)?((1+goldSignal.change1d/100)*(1+fxSignal.change1d/100)-1)*100:null,change5d:Number.isFinite(goldSignal.change5d)&&Number.isFinite(fxSignal.change5d)?((1+goldSignal.change5d/100)*(1+fxSignal.change5d/100)-1)*100:null,rsi14:goldSignal.rsi14,sma20:goldSignal.sma20,sma50:goldSignal.sma50,atr14:goldSignal.atr14,high20:goldSignal.high20,low20:goldSignal.low20,volumeRatio:goldSignal.volumeRatio,source:'Ons altın × USD/TRY / 31,1034768; yerel makas/prim hariç'});
+  }
   const mr=macroResults;
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
