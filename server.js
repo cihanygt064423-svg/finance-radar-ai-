@@ -1,66 +1,77 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
-
 const PORT = Number(process.env.PORT || 10000);
-let cache = { value: null, at: 0 };
-const CACHE_MS = 60_000;
+const cache = new Map();
+const TTL = 60_000;
 
-async function getJson(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(9000), headers: { 'User-Agent': 'FinanceRadarAI/1.0' } });
-  if (!response.ok) throw new Error('HTTP ' + response.status);
-  return response.json();
+async function fetchText(url) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 FinanceRadarAI/1.0', 'Accept': 'application/json,text/xml,text/csv,*/*' } });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text();
 }
-
-async function marketData() {
-  if (cache.value && Date.now() - cache.at < CACHE_MS) return cache.value;
-  const fxPairs = [
-    ['USD','TRY'], ['EUR','TRY'], ['XAU','TRY']
-  ];
-  const results = await Promise.allSettled([
-    ...fxPairs.map(([base, quote]) => getJson('https://api.frankfurter.dev/v2/rate/' + base.toLowerCase() + '/' + quote.toLowerCase())),
-    getJson('https://data-api.binance.vision/api/v3/ticker/price?symbol=BTCUSDT'),
-    getJson('https://data-api.binance.vision/api/v3/ticker/price?symbol=ETHUSDT')
-  ]);
-  const item = (r, source, unit) => r.status === 'fulfilled'
-    ? { value: Number(r.value.rate ?? r.value.price), date: r.value.date || null, source, unit, ok: true }
-    : { value: null, date: null, source, unit, ok: false, error: 'Veri kaynağına şu an ulaşılamadı' };
-  const fx = results.slice(0,3);
-  const btc = results[3], eth = results[4];
-  const gold = item(fx[2], 'Frankfurter · merkez bankası referansları', 'TRY / troy ounce');
-  if (gold.ok) gold.value = gold.value / 31.1034768;
-  const data = {
-    updatedAt: new Date().toISOString(),
-    usdtry: item(fx[0], 'Frankfurter · günlük referans kur', 'TRY'),
-    eurtry: item(fx[1], 'Frankfurter · günlük referans kur', 'TRY'),
-    gramGold: gold,
-    btc: item(btc, 'Binance Spot', 'USDT'),
-    eth: item(eth, 'Binance Spot', 'USDT')
+async function fetchJson(url) { return JSON.parse(await fetchText(url)); }
+async function cached(key, fn, ttl=TTL) {
+  const old=cache.get(key); if(old && Date.now()-old.at<ttl) return old.value;
+  const value=await fn(); cache.set(key,{value,at:Date.now()}); return value;
+}
+async function yahoo(symbol) {
+  return cached('y:'+symbol, async()=>{
+    const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=5d&interval=1d';
+    const j=await fetchJson(url), r=j.chart && j.chart.result && j.chart.result[0];
+    if(!r) throw new Error('Yahoo veri yok');
+    const q=r.indicators.quote[0], closes=(q.close||[]).filter(x=>Number.isFinite(x));
+    const price=Number(r.meta.regularMarketPrice ?? closes.at(-1));
+    if(!Number.isFinite(price)) throw new Error('Fiyat yok');
+    const prev=Number(r.meta.chartPreviousClose ?? r.meta.previousClose ?? closes.at(-2));
+    return {price, change:Number.isFinite(prev)&&prev!==0?(price-prev)/prev*100:null, currency:r.meta.currency||'', time:r.meta.regularMarketTime?new Date(r.meta.regularMarketTime*1000).toISOString():null, source:'Yahoo Finance · gecikmeli/sağlayıcı koşullarına bağlı'};
+  }, 60_000);
+}
+async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
+function decode(s='') { return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
+async function rss(url, source) {
+  const xml=await fetchText(url);
+  const items=[...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0,8).map(m=>{
+    const b=m[1], field=n=>{const x=b.match(new RegExp('<'+n+'[^>]*>([\\s\\S]*?)<\\/'+n+'>','i'));return x?decode(x[1]):'';};
+    const link=field('link') || ((b.match(/<link[^>]*href=["']([^"']+)/i)||[])[1]||'');
+    return {title:field('title'),link,published:field('pubDate'),source};
+  }).filter(x=>x.title&&x.link);
+  return items;
+}
+async function fred(id) {
+  const csv=await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+encodeURIComponent(id));
+  const lines=csv.trim().split(/\r?\n/), last=lines.slice(1).reverse().find(x=>x.split(',')[1] && x.split(',')[1]!=='.');
+  if(!last) throw new Error('FRED seri yok');
+  const [date,value]=last.split(',');
+  return {value:Number(value),date,source:'FRED · ABD resmî ekonomik veri serisi'};
+}
+async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false};} }
+async function allData() {
+  const symbols={
+    bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
+    nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB'
   };
-  cache = { value: data, at: Date.now() };
-  return data;
+  const keys=Object.keys(symbols);
+  const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
+  const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
+  const [cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([
+    cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
+    cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
+    safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10')
+  ]);
+  const news=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
+  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
+  return {updatedAt:new Date().toISOString(),market,news,macro,newsStatus:news.length?'ok':'unavailable'};
 }
-
-const server = http.createServer(async (req, res) => {
-  if (req.url === '/health') { res.writeHead(200, {'Content-Type':'text/plain'}); return res.end('ok'); }
-  if (req.url === '/api/market') {
-    try {
-      const data = await marketData();
-      res.writeHead(200, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'});
-      return res.end(JSON.stringify(data));
-    } catch (e) {
-      res.writeHead(502, {'Content-Type':'application/json; charset=utf-8'});
-      return res.end(JSON.stringify({ error: 'Piyasa verisi şu an alınamadı.' }));
-    }
+const server=http.createServer(async(req,res)=>{
+  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
+  if(req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
+  if(req.url==='/api/market'||req.url==='/api/dashboard'){
+    try{const data=await cached('dashboard',allData,60000);res.writeHead(200,headers);return res.end(JSON.stringify(data));}
+    catch(e){res.writeHead(502,headers);return res.end(JSON.stringify({error:'Veri servisi geçici olarak yanıt vermedi'}));}
   }
-  const pathname = req.url.split('?')[0];
-  const file = pathname === '/' ? 'index.html' : path.basename(pathname);
-  const filePath = path.join(__dirname, 'public', file);
-  fs.readFile(filePath, (err, body) => {
-    if (err) { res.writeHead(404); return res.end('Not found'); }
-    const type = file.endsWith('.html') ? 'text/html; charset=utf-8' : 'application/octet-stream';
-    res.writeHead(200, {'Content-Type':type});
-    res.end(body);
-  });
+  const pathname=req.url.split('?')[0], file=pathname==='/'?'index.html':path.basename(pathname);
+  const filePath=path.join(__dirname,'public',file);
+  fs.readFile(filePath,(err,body)=>{if(err){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream'});res.end(body);});
 });
-server.listen(PORT, '0.0.0.0', () => console.log('Finance Radar listening on ' + PORT));
+server.listen(PORT,'0.0.0.0',()=>console.log('Finance Radar listening on '+PORT));
