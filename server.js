@@ -105,11 +105,12 @@ async function allData() {
     } catch(e) {
       return {...n,translatedTitle:n.title,translatedSummary:n.summary,translationStatus:'unavailable'};
     }
-  }));
+  });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
   const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
-  const analysis=buildMarketAssessment(market,macro);\n  return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
+  const analysis=buildMarketAssessment(market,macro);
+  return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
