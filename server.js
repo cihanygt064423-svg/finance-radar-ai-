@@ -134,6 +134,32 @@ async function evdsSeries(code, formula=0) {
   },3600000);
 }
 async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
+async function safeTurkeyCpi() {
+  const evds=await safeTurkeyCpi();
+  if(evds.ok) return evds;
+  try {
+    return await cached('tcmb:cpi-page',async()=>{
+      const url='https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB%2BTR%20/Main%2BMenu/Istatistikler/Enflasyon%2BVerileri/Tuketici%2BFiyatlari';
+      const html=await fetchText(url);
+      const start=html.indexOf('Fiyat Endeksi (Tüketici Fiyatları)');
+      if(start<0) throw new Error('TCMB TÜFE tablosu bulunamadı');
+      const tableMatch=html.slice(start).match(/<table\b[\s\S]*?<\/table>/i);
+      if(!tableMatch) throw new Error('TCMB TÜFE tablosu okunamadı');
+      const rows=[...tableMatch[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+      for(const row of rows) {
+        const cells=[...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
+        if(cells.length<2 || !/^\d{2}-\d{4}$/.test(cells[0])) continue;
+        const value=Number(cells[1].replace(',','.'));
+        if(!Number.isFinite(value)) continue;
+        const [month,year]=cells[0].split('-');
+        return {ok:true,value,date:year+'-'+month,source:'TCMB · TÜFE yıllık değişim (resmî tablo)'};
+      }
+      throw new Error('TCMB TÜFE tablosunda geçerli gözlem yok');
+    },3600000);
+  } catch(e) {
+    return {ok:false,error:'Türkiye TÜFE verisi alınamadı'};
+  }
+}
 async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
