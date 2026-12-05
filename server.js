@@ -105,6 +105,24 @@ async function ecbSeries(flow, key, label) {
   },3600000);
 }
 async function safeEcb(flow,key,label){try{return {ok:true,...await ecbSeries(flow,key,label)};}catch(e){return {ok:false,error:'ECB veri kaynağına ulaşılamadı'};}}
+async function evdsSeries(code, formula=0) {
+  if(!process.env.EVDS_API_KEY) return {ok:false,error:'EVDS_API_KEY gerekli'};
+  return cached('evds:'+code+':'+formula,async()=>{
+    const now=new Date(), pad=n=>String(n).padStart(2,'0');
+    const end=pad(now.getDate())+'-'+pad(now.getMonth()+1)+'-'+now.getFullYear();
+    const url='https://evds3.tcmb.gov.tr/igmevdsms-dis/series='+code+'&startDate=01-01-2025&endDate='+end+'&type=json&formulas='+formula;
+    const response=await fetch(url,{signal:AbortSignal.timeout(12000),headers:{'User-Agent':'FinanceRadarAI/1.0','Accept':'application/json','key':process.env.EVDS_API_KEY}});
+    if(!response.ok) throw new Error('EVDS HTTP '+response.status);
+    const payload=await response.json(), rows=Array.isArray(payload.items)?payload.items:[];
+    const field=code.replace(/\./g,'_');
+    const row=[...rows].reverse().find(x=>x[field]!==null&&x[field]!==undefined&&String(x[field]).trim()!=='');
+    if(!row) throw new Error('EVDS serisi boş');
+    const value=Number(String(row[field]).replace(',','.'));
+    if(!Number.isFinite(value)) throw new Error('EVDS sayısal değer okunamadı');
+    return {ok:true,value,date:row.Tarih||row.TARIH||'',source:'TCMB EVDS · '+code};
+  },3600000);
+}
+async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
 async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
@@ -113,12 +131,13 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation]=await Promise.allSettled([
+  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation,trAofm,trCpi]=await Promise.allSettled([
     safeFx('USD','TRY'),safeFx('EUR','TRY'),
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
-    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu')
+    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
+    safeEvds('TP.APIFON4',0),safeEvds('TP.FE.OKTG01',3)
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,2,async n=>{
@@ -131,7 +150,7 @@ async function allData() {
   });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
-  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false}};
+  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false},turkeyFunding:trAofm.status==='fulfilled'?trAofm.value:{ok:false},turkeyInflation:trCpi.status==='fulfilled'?trCpi.value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
 }
