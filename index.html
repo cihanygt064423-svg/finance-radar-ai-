@@ -103,7 +103,10 @@ function put(id,s){const e=document.getElementById(id);if(e)e.textContent=s;}
 async function loadDashboard(){try{
 const r=await fetch("/api/dashboard",{cache:"no-store"});if(!r.ok)throw Error("api");const d=await r.json(),m=d.market||{};
 const show=(k,id,meta)=>{const x=m[k];put(id,x&&x.ok?fmt(x.price,2):"—");if(meta)put(meta,x&&x.ok?((x.change===null?"":(x.change>=0?"+":"")+fmt(x.change,2)+"% · ")+(x.time?"Piyasa zamanı "+new Date(x.time).toLocaleString("tr-TR"):x.source)):"Kaynak şu an veri vermiyor");};
-show("bist100","bist100","bist100-meta");show("gold","gold-oz");show("brent","brent");show("sp500","sp500");show("nasdaq","nasdaq");show("dax","dax");show("eurusd","eurusd");show("dxy","dxy");
+show("bist100","bist100","bist100-meta");show("usdtry","usdtry","usdtry-meta");show("eurtry","eurtry","eurtry-meta");show("btc","btc");show("eth","eth");show("gold","gold-oz");show("brent","brent");show("sp500","sp500");show("nasdaq","nasdaq");show("dax","dax");show("eurusd","eurusd");show("dxy","dxy");
+const fx=m.usdtry;const oz=m.gold;
+put("gramgold",fx&&fx.ok&&oz&&oz.ok?fmt(oz.price*fx.price/31.1034768,2):"—");
+put("gold-meta",fx&&fx.ok&&oz&&oz.ok?"Ons altın × USD/TRY · yaklaşık gram fiyatı":"Kur veya altın kaynağı bekleniyor");
 const q=d.macro||{},mv=(x,u)=>x&&x.ok?fmt(x.value,2)+u+" · "+x.date:"Veri alınamadı";
 put("macro-cpi",mv(q.cpi,""));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));
 const list=document.getElementById("news-list");if(list){list.innerHTML="";if(d.news&&d.news.length){for(const n of d.news){const a=document.createElement("a");a.href=n.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent=n.title;a.style.cssText="color:#edf3fb;text-decoration:none;font-size:12px";const meta=document.createElement("div");meta.className="muted";meta.textContent=n.source+" · "+(n.published||"Tarih belirtilmemiş");const item=document.createElement("div");item.append(a,meta);list.append(item);}}else list.textContent="Haber kaynağına şu an ulaşılamadı.";}
