@@ -58,7 +58,7 @@ async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=
 async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
-    nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB'
+    nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
   };
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
