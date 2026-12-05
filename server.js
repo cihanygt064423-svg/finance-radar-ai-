@@ -504,9 +504,10 @@ async function getEconomicCalendar() {
   const rows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=150&countries=TR&importance=medium');
   if(!Array.isArray(rows)) throw new Error('Takvim kaynağı beklenmeyen yanıt verdi');
   const isUsEvent=x=>{
-    const text=String(x.name||'').toLowerCase();
-    return /\\bfed\\b|federal reserve|fomc|non.?farm|payroll|jobless claims|unemployment claims|ism manufacturing|ism services|consumer price index.*us|u\\.s\\. cpi|us cpi|pce price|treasury yield|beige book|adp employment|jolts|durable goods|retail sales.*us/i.test(text)
-      || String(x.countryCode||'').toUpperCase()!=='TR';
+    const text=String([x.name,x.country,x.countryName,x.currency,x.description].filter(Boolean).join(' ')).toLocaleLowerCase('tr-TR');
+    const foreignCentralBank=/fed|federal reserve|fomc|powell|abd merkez bank|amerika merkez bank|abd faiz|abd enflasyon|abd istihdam|us federal|united states|\busa\b|\bu\\.s\\.\b/i.test(text);
+    const usMacro=/non.?farm|payroll|jobless claims|unemployment claims|ism manufacturing|ism services|us cpi|pce price|treasury yield|beige book|adp employment|jolts|durable goods|retail sales.*us/i.test(text);
+    return foreignCentralBank||usMacro||String(x.countryCode||'').toUpperCase()!=='TR';
   };
   const valid=rows.filter(x=>x&&x.name&&x.time&&!isUsEvent(x))
     .sort((a,b)=>new Date(a.time)-new Date(b.time));
@@ -536,8 +537,11 @@ async function getEconomicCalendar() {
   const usRows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=100&countries=US&importance=medium');
   const us=Array.isArray(usRows)?usRows.filter(x=>x&&String(x.countryCode).toUpperCase()==='US'&&x.name&&x.time).sort((a,b)=>new Date(a.time)-new Date(b.time)).slice(0,14):[];
   const translateEvents=events=>mapLimit(events,4,async ev=>({...ev,...(ev.sourceName?{translatedName:ev.name,translationStatus:'official-turkish'}:await translateCalendarName(ev.name))}));
-  const [translatedTurkey,translatedUs]=await Promise.all([translateEvents(turkey),translateEvents(us)]);
-  const value={updatedAt:new Date().toISOString(),source:'Türkiye: biquote TR + TCMB resmî takvimi; ABD: biquote US',turkey:translatedTurkey,us:translatedUs};
+  const [turkeyTranslated,translatedUs]=await Promise.all([translateEvents(turkey),translateEvents(us)]);
+  const looksTurkish=name=>/[çğıöşüİ]/i.test(String(name||''))||/(faiz|enflasyon|işsizlik|istihdam|tüketici|üretici|sanayi|perakende|büyüme|cari açık|dış ticaret|para politikası|toplantı|kurulu|rezerv|bütçe|güven endeksi)/i.test(String(name||''));
+  // Türkiye panelinde İngilizce kalan satırları göstermiyoruz; çeviri başarısızsa satır düşer.
+  const translatedTurkey=turkeyTranslated.filter(ev=>ev.sourceName||ev.translationStatus==='translated'||looksTurkish(ev.name));
+  const value={updatedAt:new Date().toISOString(),source:'Türkiye: Türkçe doğrulanmış etkinlikler + TCMB resmî takvimi; ABD: biquote US',turkey:translatedTurkey,us:translatedUs};
   calendarCache={at:Date.now(),value};return value;
 }
 const server=http.createServer(async(req,res)=>{
