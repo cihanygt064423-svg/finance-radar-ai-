@@ -312,8 +312,8 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
           const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
             systemInstruction:{parts:[{text:systemPrompt}]},
             contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:1800,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'MINIMAL'}}
-          },{'x-goog-api-key':process.env.GEMINI_API_KEY},90000);
+            generationConfig:{maxOutputTokens:1800,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
+          },{'x-goog-api-key':process.env.GEMINI_API_KEY},60000);
           content=(response.candidates&&response.candidates[0]&&response.candidates[0].content&&response.candidates[0].content.parts||[]).map(x=>x.text||'').join('').trim();
           if(content){usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
           else lastError='Gemini boş yanıt döndürdü';
