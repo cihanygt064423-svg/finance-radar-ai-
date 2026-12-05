@@ -165,6 +165,19 @@ async function evdsSeries(code, formula=0) {
   },3600000);
 }
 async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
+async function worldBankLatest(indicator,label) {
+  return cached('wb:'+indicator,async()=>{
+    const data=await fetchJson('https://api.worldbank.org/v2/country/TUR/indicator/'+encodeURIComponent(indicator)+'?format=json&per_page=20');
+    if(!Array.isArray(data)||!Array.isArray(data[1])) throw new Error('World Bank response unavailable');
+    const row=data[1].find(x=>x&&x.value!==null&&Number.isFinite(Number(x.value)));
+    if(!row) throw new Error('World Bank series empty');
+    return {ok:true,value:Number(row.value),date:String(row.date),source:'World Bank · Türkiye · '+label+' (yıllık)'};
+  },86400000);
+}
+async function safeWorldBank(indicator,label) {
+  try{return await worldBankLatest(indicator,label);}
+  catch(e){return {ok:false,error:'Türkiye '+label+' verisi alınamadı'};}
+}
 async function safeTurkeyCpi() {
   const evds=await safeEvds('TP.TUKFIY2025.GENEL',3);
   if(evds.ok) return evds;
@@ -188,11 +201,33 @@ async function safeTurkeyCpi() {
       throw new Error('TCMB TÜFE tablosunda geçerli gözlem yok');
     },3600000);
   } catch(e) {
-    return {ok:false,error:'Türkiye TÜFE verisi alınamadı'};
+    return await safeWorldBank('FP.CPI.TOTL.ZG','TÜFE yıllık enflasyonu');
   }
 }
+function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt vermiyor') {
+  const make=(rows,side)=>{
+    const scored=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)).map(x=>{
+      const bullish=[x.price>x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50,x.rsi14>=52&&x.rsi14<=68,x.change5d>0,x.volumeRatio>=1].filter(Boolean).length;
+      const bearish=[x.price<x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price<x.sma50,x.rsi14<45,x.change5d<0,x.volumeRatio>=1].filter(Boolean).length;
+      return {...x,score:side==='buy'?bullish:bearish};
+    }).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,4);
+    return scored;
+  };
+  const format=(rows,side)=>rows.length?rows.map(x=>{
+    const symbol=String(x.symbol||'').replace('.IS','');
+    const action=side==='buy'?(x.score>=4?'GÜÇLÜ İZLEME ADAYI':'İZLE'):'RİSK / ZAYIFLIK';
+    const range=Number.isFinite(x.atr14)?'ATR '+Number(x.atr14).toFixed(2):'ATR yok';
+    return '- '+(x.name||symbol)+' ('+symbol+') · '+action+' · Son fiyat '+Number(x.price).toFixed(2)+' · Günlük '+(x.change1d>=0?'+':'')+Number(x.change1d||0).toFixed(2)+'% · RSI '+Number(x.rsi14).toFixed(1)+' · 5 günlük '+(x.change5d>=0?'+':'')+Number(x.change5d).toFixed(2)+'% · '+range;
+  }).join('\n'):'- Şu an eşik üstünde yeterli teknik sinyal bulunamadı.';
+  const sections=[];
+  for(const [label,rows] of [['BIST',market.bistStocks],['ABD',market.usStocks]]) {
+    sections.push(label+' · OLUMLU TEKNİK GÖRÜNÜM\n'+format(make(rows,'buy'),'buy'));
+    sections.push(label+' · ZAYIF TEKNİK GÖRÜNÜM\n'+format(make(rows,'sell'),'sell'));
+  }
+  return {status:'fallback',headline:'Otomatik hisse taraması · üretken AI bağlantısı beklemede',text:sections.join('\n\n')+'\n\nNot: Bu bölüm tüm alınabilen hisselerde SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString()};
+}
 async function getAiAnalysis(market,macro,news,ruleBased) {
-  if(!process.env.OPENROUTER_API_KEY) return {status:'needs_key',headline:'Gerçek AI analizi etkin değil',details:['Tek bir OpenRouter API anahtarı gerekiyor.','Bu anahtar eklendiğinde aynı ücretsiz model çağrısı haberleri Türkçeye çevirecek ve piyasa analizini üretecek.'],source:'OpenRouter · ücretsiz model yönlendiricisi',translations:[]};
+  if(!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'OpenRouter API anahtarı tanımlı değil.');
   const compactMarket=Object.fromEntries(Object.entries(market).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time}:null]));
   const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
   const headlines=news.slice(0,12).map((n,index)=>({index,title:n.title,summary:n.summary,source:n.source}));
@@ -216,7 +251,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
           if(textContent&&String(textContent).trim()) {response=candidate;content=String(textContent).trim();break;}
           const choice=candidate&&candidate.choices&&candidate.choices[0];
           lastError='Boş yanıt ('+model+', finish_reason='+(choice&&choice.finish_reason||'bilinmiyor')+', completion_tokens='+((candidate.usage&&candidate.usage.completion_tokens)||0)+')';
-        } catch(err) {lastError=String(err&&err.message||err).slice(0,160);}
+        } catch(err) {lastError=String(err&&err.message||err).slice(0,160);if(lastError.includes('429')||/rate limit|quota/i.test(lastError))break;}
       }
       if(!content)throw new Error(lastError);
       let parsed;
@@ -227,7 +262,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
     return {status:'ok',headline:'AI piyasa değerlendirmesi',text:result.analysis,translations:result.translations,source:'OpenRouter · ücretsiz model',updatedAt:new Date().toISOString()};
   } catch(e) {
     console.warn('[ai] analysis/translation failed:',e&&e.message?String(e.message).slice(0,140):'unknown');
-    return {status:'error',headline:'AI analizi ve çeviri şu anda üretilemedi',details:['OpenRouter isteği başarısız oldu; kural tabanlı piyasa özeti gösterilmeye devam ediyor.'],error:e&&e.message?String(e.message).slice(0,120):'AI isteği başarısız',translations:[]};
+    return buildQuantFallback(market,'AI bağlantı hatası: '+(e&&e.message?String(e.message).slice(0,120):'AI isteği başarısız'));
   }
 }
 async function allData() {
@@ -265,7 +300,8 @@ async function allData() {
       safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
       safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
       safeEvds('TP.APIFON4',0),safeTurkeyCpi(),safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS'),
-      safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT')
+      safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT'),
+      safeWorldBank('NY.GDP.MKTP.KD.ZG','GSYH büyümesi'),safeWorldBank('SL.UEM.TOTL.ZS','işsizlik oranı'),safeWorldBank('BN.CAB.XOKA.GD.ZS','cari denge / GSYH')
     ])
   ]);
   const usdtry=fxResults[0],eurtry=fxResults[1];
@@ -274,7 +310,7 @@ async function allData() {
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
   const mr=macroResults;
-  const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyFunding:mr[6].status==='fulfilled'?mr[6].value:{ok:false},turkeyInflation:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usGdp:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usPayroll:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usClaims:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usCurve:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usPce:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usIndustrialProduction:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usRetailSales:mr[14].status==='fulfilled'?mr[14].value:{ok:false},usSentiment:mr[15].status==='fulfilled'?mr[15].value:{ok:false}};
+  const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyFunding:mr[6].status==='fulfilled'?mr[6].value:{ok:false},turkeyInflation:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usGdp:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usPayroll:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usClaims:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usCurve:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usPce:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usIndustrialProduction:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usRetailSales:mr[14].status==='fulfilled'?mr[14].value:{ok:false},usSentiment:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyGdp:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyUnemployment:mr[17].status==='fulfilled'?mr[17].value:{ok:false},turkeyCurrentAccount:mr[18].status==='fulfilled'?mr[18].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   const translatedNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'ok',translationError:''}));
   getAiAnalysis(market,macro,news,analysis).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[ai] background analysis failed:',String(err&&err.message||err).slice(0,140)));
