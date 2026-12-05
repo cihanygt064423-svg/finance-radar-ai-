@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <title>Finance Radar AI</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--muted:#91a2b9;--text:#edf3fb;--cyan:#5bd6d0;--blue:#7da8ff;--amber:#f0bd69}
+    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 90% -10%,#203b58 0,transparent 32%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+    .wrap{max-width:1100px;margin:auto;padding:22px 18px 44px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
+    .brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#55d5ce,#4778cf);display:grid;place-items:center;color:#071522;font-weight:900;font-size:19px}
+    h1{font-size:19px;letter-spacing:.2px;margin:0}.sub{font-size:12px;color:var(--muted)}.status{border:1px solid #36516a;color:#a9c4d9;padding:6px 10px;border-radius:99px;font-size:11px;white-space:nowrap}
+    .hero{padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,#182b40,#111d2e 70%);margin-bottom:16px}
+    .eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);font-weight:700}.hero h2{font-size:25px;line-height:1.2;margin:8px 0}.hero p{color:var(--muted);margin:8px 0 0;max-width:650px;font-size:13px}
+    .grid{display:grid;grid-template-columns:repeat(12,1fr);gap:13px}.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+    .span-3{grid-column:span 3}.span-4{grid-column:span 4}.span-5{grid-column:span 5}.span-7{grid-column:span 7}.span-8{grid-column:span 8}.span-12{grid-column:span 12}
+    .cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}.card h3{font-size:13px;margin:0;font-weight:700}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:20px}
+    .metric{font-size:21px;font-weight:750;letter-spacing:-.5px}.muted{color:var(--muted);font-size:11px}.placeholder{color:#b3c1d2;font-size:12px;margin-top:8px}.line{height:1px;background:var(--line);margin:13px 0}
+    .rows{display:grid;gap:10px}.rowitem{display:flex;justify-content:space-between;gap:10px;font-size:12px}.rowitem span:first-child{color:#c2cede}.pending{color:var(--amber);font-size:10px}
+    .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.module{background:#101a29;border:1px solid var(--line);border-radius:12px;padding:12px}.module b{display:block;font-size:12px;margin-bottom:3px}.module small{color:var(--muted);font-size:10px}
+    .notice{border-left:3px solid var(--amber);padding:10px 12px;background:#211f1b;border-radius:0 10px 10px 0;color:#d8c8aa;font-size:11px}
+    footer{margin-top:18px;color:#71839b;font-size:10px;text-align:center}
+    @media(max-width:760px){.span-3,.span-4,.span-5,.span-7,.span-8{grid-column:span 6}.span-12{grid-column:span 12}.hero h2{font-size:22px}}
+    @media(max-width:480px){.wrap{padding:16px 12px 32px}.top{align-items:flex-start}.status{font-size:10px}.span-3,.span-4,.span-5,.span-7,.span-8{grid-column:span 12}.modules{grid-template-columns:repeat(2,1fr)}.hero{padding:18px}}
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="top">
+      <div class="brand"><div class="logo">FR</div><div><h1>FINANCE RADAR AI</h1><div class="sub">Finansal istihbarat merkezi</div></div></div>
+      <div class="status">● İlk sürüm · Veri bağlantıları kuruluyor</div>
+    </header>
+
+    <section class="hero">
+      <div class="eyebrow">Market intelligence</div>
+      <h2>Piyasayı tek ekrandan takip et.</h2>
+      <p>BIST, döviz, kıymetli metaller, emtia, küresel piyasalar ve makroekonomik gelişmeler için kişisel radarın. Bu ilk sürüm arayüz iskeletidir; canlı fiyatlar ve haber akışları doğrulanmış veri kaynakları bağlandığında gösterilecektir.</p>
+    </section>
+
+    <section class="grid">
+      <article class="card span-3"><div class="cardhead"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>USD / TRY</h3><span class="tag">Döviz</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>EUR / TRY</h3><span class="tag">Döviz</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>Gram Altın</h3><span class="tag">Değerli metal</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
+
+      <article class="card span-7">
+        <div class="cardhead"><h3>Piyasa radarı</h3><span class="tag">Takip listesi</span></div>
+        <div class="rows">
+          <div class="rowitem"><span>Bitcoin / Ethereum</span><b class="pending">Veri bekleniyor</b></div>
+          <div class="rowitem"><span>Ons altın / Gümüş</span><b class="pending">Veri bekleniyor</b></div>
+          <div class="rowitem"><span>Brent petrol / Doğalgaz</span><b class="pending">Veri bekleniyor</b></div>
+          <div class="rowitem"><span>S&P 500 / Nasdaq / DAX</span><b class="pending">Veri bekleniyor</b></div>
+          <div class="rowitem"><span>EUR/USD / DXY</span><b class="pending">Veri bekleniyor</b></div>
+        </div>
+        <div class="line"></div><div class="muted">Takip listesi ve eşik bazlı alarm sistemi sonraki aşamada etkinleştirilecek.</div>
+      </article>
+
+      <article class="card span-5">
+        <div class="cardhead"><h3>Haber akışı</h3><span class="tag">Doğrulanmış kaynaklar</span></div>
+        <div class="notice">Henüz haber sağlayıcısı bağlanmadı. Bu alanda kaynak ve yayın zamanı görünen, teyit edilebilir haberler listelenecek.</div>
+        <div class="placeholder">Amaç: önemli gelişmeleri özetlemek, piyasa etkisini ayırmak ve kaynak bağlantısını sunmak.</div>
+      </article>
+
+      <article class="card span-8">
+        <div class="cardhead"><h3>Makroekonomik takip</h3><span class="tag">Türkiye + Dünya</span></div>
+        <div class="modules">
+          <div class="module"><b>TCMB</b><small>Faiz kararları · PPK</small></div>
+          <div class="module"><b>Enflasyon</b><small>TÜFE · ÜFE · beklentiler</small></div>
+          <div class="module"><b>Merkez bankaları</b><small>Fed · ECB · BoE</small></div>
+          <div class="module"><b>Büyüme</b><small>GSYH · PMI · istihdam</small></div>
+          <div class="module"><b>Tahvil piyasası</b><small>Getiriler · risk primi</small></div>
+          <div class="module"><b>Takvim</b><small>Yaklaşan veri ve kararlar</small></div>
+        </div>
+      </article>
+
+      <article class="card span-4">
+        <div class="cardhead"><h3>AI analiz masası</h3><span class="tag">Planlandı</span></div>
+        <div class="rows">
+          <div class="rowitem"><span>Günlük piyasa özeti</span><b class="pending">Hazırlanacak</b></div>
+          <div class="rowitem"><span>Haber etki analizi</span><b class="pending">Hazırlanacak</b></div>
+          <div class="rowitem"><span>Risk ve senaryo</span><b class="pending">Hazırlanacak</b></div>
+          <div class="rowitem"><span>Telegram bildirimleri</span><b class="pending">Hazırlanacak</b></div>
+        </div>
+      </article>
+      <article class="card span-12">
+        <div class="cardhead"><h3>Geliştirme yol haritası</h3><span class="tag">Aşama 1 / Arayüz</span></div>
+        <div class="modules">
+          <div class="module"><b>01 · Arayüz</b><small>Mobil uyumlu ana panel</small></div>
+          <div class="module"><b>02 · Veri altyapısı</b><small>Güvenilir fiyat ve haber kaynakları</small></div>
+          <div class="module"><b>03 · AI analiz</b><small>Özet, karşılaştırma ve senaryo</small></div>
+          <div class="module"><b>04 · Kişisel radar</b><small>İzleme listeleri ve alarmlar</small></div>
+          <div class="module"><b>05 · Bildirimler</b><small>Telegram entegrasyonu</small></div>
+          <div class="module"><b>06 · Güvenlik</b><small>API anahtarları sunucu tarafında</small></div>
+        </div>
+      </article>
+    </section>
+    <footer>Finance Radar AI · Bilgilendirme ve analiz platformu. Veriler bağlanana kadar fiyat alanları bilerek boş bırakılmıştır; yatırım tavsiyesi değildir.</footer>
+  </main>
+</body>
+</html>
