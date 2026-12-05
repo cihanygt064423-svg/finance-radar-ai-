@@ -44,13 +44,22 @@ async function translateToTurkish(text) {
   return cached('tr:'+clean,async()=>{
     const primaryText=clean.slice(0,700);
     try {
-      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
+      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
       const data=await fetchJson(url);
       const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
       if(translated) return translated;
       console.warn('[translation] Google returned empty result');
     } catch(e) {
-      console.warn('[translation] Google failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
+      console.warn('[translation] Google API host failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
+    }
+    try {
+      const alternate='https://translate.google.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
+      const data=await fetchJson(alternate);
+      const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
+      if(translated) return translated;
+      console.warn('[translation] Google alternate host returned empty result');
+    } catch(e) {
+      console.warn('[translation] Google alternate host failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
     }
     let fallbackText='';
     for(const ch of clean) {
@@ -58,7 +67,7 @@ async function translateToTurkish(text) {
       fallbackText+=ch;
     }
     if(!fallbackText) throw new Error('Çevrilecek metin boş');
-    const fallback='https://api.mymemory.translated.net/get?q='+encodeURIComponent(fallbackText)+'&langpair=en|tr';
+    const fallback='https://api.mymemory.translated.net/get?q='+encodeURIComponent(fallbackText)+'&langpair=en%7Ctr';
     let data;
     try {
       data=await fetchJson(fallback);
@@ -196,21 +205,22 @@ async function allData() {
     safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS')
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
-  const news=await mapLimit(rawNews,1,async n=>{
-    let titleResult,summaryResult;
-    try { titleResult={status:'fulfilled',value:await translateToTurkish(n.title)}; }
-    catch(error) { titleResult={status:'rejected',reason:error}; }
+  const news=await mapLimit(rawNews,2,async n=>{
+    const marker='\n\n###SUMMARY###\n';
+    const title=String(n.title||'').trim().slice(0,180);
+    const summary=String(n.summary||'').trim().slice(0,200);
+    const combined=summary?title+marker+summary:title;
     try {
-      const summary=String(n.summary||'').trim().slice(0,500);
-      summaryResult=summary?{status:'fulfilled',value:await translateToTurkish(summary)}:{status:'fulfilled',value:''};
-    } catch(error) { summaryResult={status:'rejected',reason:error}; }
-    const titleOk=titleResult.status==='fulfilled', summaryOk=summaryResult.status==='fulfilled';
-    return {
-      ...n,
-      translatedTitle:titleOk?titleResult.value:'Haber başlığı Türkçeye çevrilemedi',
-      translatedSummary:summaryOk?summaryResult.value:'Bu haberin Türkçe özeti şu anda alınamıyor.',
-      translationStatus:titleOk&&summaryOk?'ok':titleOk||summaryOk?'partial':'unavailable'
-    };
+      const translated=await translateToTurkish(combined);
+      const markerAt=translated.indexOf('###SUMMARY###');
+      const translatedTitle=(markerAt>=0?translated.slice(0,markerAt):translated).trim();
+      const translatedSummary=markerAt>=0?translated.slice(markerAt+'###SUMMARY###'.length).trim():'';
+      console.info('[translation] item translated', {source:n.source,summary:!!translatedSummary});
+      return {...n,translatedTitle:translatedTitle||'Haber başlığı çevrilemedi',translatedSummary:translatedSummary||'Türkçe özet mevcut değil.',translationStatus:translatedTitle?(translatedSummary?'ok':'partial'):'unavailable'};
+    } catch(error) {
+      console.warn('[translation] item failed', {source:n.source,error:error&&error.message?String(error.message).slice(0,120):'unknown'});
+      return {...n,translatedTitle:'Haber başlığı Türkçeye çevrilemedi',translatedSummary:'Bu haberin Türkçe özeti şu anda alınamıyor.',translationStatus:'unavailable'};
+    }
   });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
