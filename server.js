@@ -327,11 +327,11 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
           const requestBody={
             systemInstruction:{parts:[{text:systemPrompt}]},
             contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:3200,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
+            generationConfig:{maxOutputTokens:3200,thinkingConfig:{thinkingLevel:'LOW'}}
           };
           const payloadBytes=Buffer.byteLength(JSON.stringify(requestBody));
           console.log('[ai] Gemini request started: '+payloadBytes+' bytes');
-          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},45000);
+          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},60000);
           const candidate=response.candidates&&response.candidates[0];
           if(candidate&&candidate.finishReason&&candidate.finishReason!=='STOP') throw new Error('Gemini yanıtı tamamlanmadı: '+candidate.finishReason);
           content=(candidate&&candidate.content&&candidate.content.parts||[]).map(x=>x.text||'').join('').trim();
