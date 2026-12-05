@@ -1,0 +1,8 @@
+{
+  "name": "finance-radar-ai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Mobile-first financial intelligence dashboard",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=20" }
+}
