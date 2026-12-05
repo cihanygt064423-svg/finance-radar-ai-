@@ -446,6 +446,26 @@ async function allData() {
   return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
 }
 let calendarCache={at:0,value:null};
+async function translateCalendarName(name) {
+  const original=String(name||'').trim();
+  if(!original) return {translatedName:original,translationStatus:'unavailable'};
+  try {
+    const memoryUrl='https://api.mymemory.translated.net/get?q='+encodeURIComponent(original.slice(0,450))+'&langpair=en|tr';
+    const memory=await fetchJson(memoryUrl);
+    const candidate=memory&&memory.responseStatus===200&&memory.responseData&&memory.responseData.translatedText;
+    if(candidate&&String(candidate).trim()&&!/MYMEMORY WARNING|PLEASE SELECT|QUERY LENGTH LIMIT/i.test(candidate)) {
+      return {translatedName:decode(String(candidate)),translationStatus:'translated'};
+    }
+  } catch(e) {}
+  try {
+    const googleUrl='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(original.slice(0,450));
+    const result=await fetchJson(googleUrl);
+    const chunks=Array.isArray(result)&&Array.isArray(result[0])?result[0]:[];
+    const translated=chunks.map(x=>Array.isArray(x)?String(x[0]||''):'').join('').trim();
+    if(translated) return {translatedName:translated,translationStatus:'translated'};
+  } catch(e) {}
+  return {translatedName:original,translationStatus:'original'};
+}
 async function getEconomicCalendar() {
   if(calendarCache.value&&Date.now()-calendarCache.at<900000) return calendarCache.value;
   const rows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=100&countries=TR,US&importance=medium');
@@ -453,15 +473,10 @@ async function getEconomicCalendar() {
   const valid=rows.filter(x=>x&&['TR','US'].includes(x.countryCode)&&x.name&&x.time)
     .sort((a,b)=>new Date(a.time)-new Date(b.time));
   const turkey=valid.filter(x=>x.countryCode==='TR').slice(0,14);
-  const translated=await mapLimit(turkey,4,async ev=>{
-    try{
-      const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(String(ev.name).slice(0,450))+'&langpair=en|tr';
-      const result=await fetchJson(url);
-      const text=result&&result.responseData&&result.responseData.translatedText;
-      return {...ev,translatedName:text&&String(text).trim()?decode(String(text)):ev.name};
-    }catch(e){return {...ev,translatedName:ev.name};}
-  });
-  const value={updatedAt:new Date().toISOString(),source:'biquote economic calendar · upstream schedule',turkey:translated,us:valid.filter(x=>x.countryCode==='US').slice(0,14)};
+  const us=valid.filter(x=>x.countryCode==='US').slice(0,14);
+  const translateEvents=events=>mapLimit(events,4,async ev=>({...ev,...await translateCalendarName(ev.name)}));
+  const [translatedTurkey,translatedUs]=await Promise.all([translateEvents(turkey),translateEvents(us)]);
+  const value={updatedAt:new Date().toISOString(),source:'biquote economic calendar · Türkçeye çevrilmiş etkinlik adları',turkey:translatedTurkey,us:translatedUs};
   calendarCache={at:Date.now(),value};return value;
 }
 const server=http.createServer(async(req,res)=>{
