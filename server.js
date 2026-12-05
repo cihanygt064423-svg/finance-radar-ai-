@@ -93,13 +93,13 @@ function buildMarketAssessment(market,macro) {
   const items=[];
   const add=(label,key)=>{const x=market[key];if(x&&x.ok&&Number.isFinite(x.change))items.push({label,change:x.change});};
   add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('DAX','dax');add('Ons altın','gold');add('Brent petrol','brent');add('Bitcoin','btc');
-  if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için en az bir piyasa göstergesinin değişim verisi gerekli.'],method:'Şeffaf eşik kuralları; üretken yapay zekâ değildir.'};
-  const avg=items.reduce((a,x)=>a+x.change,0)/items.length;
+  if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için günlük değişim bilgisi bulunan en az bir piyasa göstergesi gerekli.'],method:'Şeffaf yön genişliği kuralları; üretken yapay zekâ değildir.'};
+  const positive=items.filter(x=>x.change>0.10), negative=items.filter(x=>x.change< -0.10), neutral=items.length-positive.length-negative.length;
   const best=[...items].sort((a,b)=>b.change-a.change)[0],worst=[...items].sort((a,b)=>a.change-b.change)[0];
-  const tone=avg>0.35?'pozitif':avg< -0.35?'negatif':'karışık / yatay';
-  const details=[`Takip edilen ${items.length} göstergenin ortalama günlük değişimi: ${avg>=0?'+':''}${avg.toFixed(2)}%.`,`En güçlü görünüm: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf görünüm: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];
+  const tone=positive.length>=Math.ceil(items.length*0.6)?'pozitif ağırlıklı':negative.length>=Math.ceil(items.length*0.6)?'negatif ağırlıklı':'karma / yön birliği zayıf';
+  const details=[`Günlük yön: ${positive.length} gösterge yükselişte, ${negative.length} düşüşte, ${neutral} yatay (toplam ${items.length}).`,`En güçlü günlük değişim: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf günlük değişim: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];
   if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut Fed politika faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);
-  return {status:'ok',headline:`Genel görünüm: ${tone}`,details,method:'Fiyat değişimlerine dayalı kural tabanlı özet; haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};
+  return {status:'ok',headline:`Gösterge dağılımı: ${tone}`,details,method:'Varlıklar eşit sayılır; günlük değişim yönü esas alınır. Kural tabanlıdır, haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};
 }
 async function ecbSeries(flow, key, label) {
   return cached('ecb:'+flow+':'+key, async()=>{
