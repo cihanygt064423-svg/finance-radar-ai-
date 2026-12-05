@@ -42,10 +42,17 @@ async function translateToTurkish(text) {
   const clean=String(text||'').trim();
   if(!clean) return '';
   return cached('tr:'+clean,async()=>{
-    const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(clean.slice(0,1800));
-    const data=await fetchJson(url);
-    const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
-    if(!translated) throw new Error('Çeviri alınamadı');
+    const shortText=clean.slice(0,700);
+    try {
+      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(shortText);
+      const data=await fetchJson(url);
+      const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
+      if(translated) return translated;
+    } catch(e) {}
+    const fallback='https://api.mymemory.translated.net/get?q='+encodeURIComponent(shortText)+'&langpair=en|tr';
+    const data=await fetchJson(fallback);
+    const translated=data && data.responseData && data.responseData.translatedText;
+    if(!translated || data.responseStatus!==200) throw new Error('Çeviri alınamadı');
     return translated;
   },86400000);
 }
@@ -85,7 +92,7 @@ function buildMarketAssessment(market,macro) {
 }
 async function ecbSeries(flow, key, label) {
   return cached('ecb:'+flow+':'+key, async()=>{
-    const url='https://data-api.ecb.europa.eu/service/data/'+flow+'/'+key+'?format=csvdata&lastNObservations=1';
+    const url='https://data-api.ecb.europa.eu/service/data/'+flow+'/'+key+'?format=csvdata&detail=dataonly&lastNObservations=1';
     const csv=await fetchText(url);
     const lines=csv.trim().split(/\r?\n/);
     if(lines.length<2) throw new Error('ECB serisi boş');
@@ -111,12 +118,12 @@ async function allData() {
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
-    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('ICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu')
+    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu')
   ]);
-  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
+  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,2,async n=>{
     try {
-      const [translatedTitle,translatedSummary]=await Promise.all([translateToTurkish(n.title),translateToTurkish(n.summary)]);
+      const [translatedTitle,translatedSummary]=await Promise.all([translateToTurkish(n.title),translateToTurkish(String(n.summary||'').slice(0,500))]);
       return {...n,translatedTitle,translatedSummary,translationStatus:'ok'};
     } catch(e) {
       return {...n,translatedTitle:'Haber başlığı Türkçeye çevrilemedi',translatedSummary:'Bu haberin Türkçe özeti şu anda alınamıyor.',translationStatus:'unavailable'};
