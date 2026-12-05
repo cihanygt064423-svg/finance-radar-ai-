@@ -501,15 +501,43 @@ async function translateCalendarName(name) {
 }
 async function getEconomicCalendar() {
   if(calendarCache.value&&Date.now()-calendarCache.at<900000) return calendarCache.value;
-  const rows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=100&countries=TR,US&importance=medium');
+  const rows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=150&countries=TR&importance=medium');
   if(!Array.isArray(rows)) throw new Error('Takvim kaynağı beklenmeyen yanıt verdi');
-  const valid=rows.filter(x=>x&&['TR','US'].includes(x.countryCode)&&x.name&&x.time)
+  const isUsEvent=x=>{
+    const text=String(x.name||'').toLowerCase();
+    return /\\bfed\\b|federal reserve|fomc|non.?farm|payroll|jobless claims|unemployment claims|ism manufacturing|ism services|consumer price index.*us|u\\.s\\. cpi|us cpi|pce price|treasury yield|beige book|adp employment|jolts|durable goods|retail sales.*us/i.test(text)
+      || String(x.countryCode||'').toUpperCase()!=='TR';
+  };
+  const valid=rows.filter(x=>x&&x.name&&x.time&&!isUsEvent(x))
     .sort((a,b)=>new Date(a.time)-new Date(b.time));
-  const turkey=valid.filter(x=>x.countryCode==='TR').slice(0,14);
-  const us=valid.filter(x=>x.countryCode==='US').slice(0,14);
-  const translateEvents=events=>mapLimit(events,4,async ev=>({...ev,...await translateCalendarName(ev.name)}));
+  const now=Date.now();
+  const officialDates=[
+    ['2026-12-10','TCMB Para Politikası Kurulu faiz kararı','high','TCMB'],
+    ['2026-12-17','TCMB Para Politikası Kurulu toplantı özeti','medium','TCMB'],
+    ['2027-01-21','TCMB Para Politikası Kurulu faiz kararı','high','TCMB'],
+    ['2027-01-28','TCMB Para Politikası Kurulu toplantı özeti','medium','TCMB'],
+    ['2027-02-11','TCMB Enflasyon Raporu','high','TCMB'],
+    ['2027-03-18','TCMB Para Politikası Kurulu faiz kararı','high','TCMB'],
+    ['2027-03-25','TCMB Para Politikası Kurulu toplantı özeti','medium','TCMB'],
+    ['2027-04-22','TCMB Para Politikası Kurulu faiz kararı','high','TCMB'],
+    ['2027-04-29','TCMB Para Politikası Kurulu toplantı özeti','medium','TCMB'],
+    ['2027-05-13','TCMB Enflasyon Raporu','high','TCMB'],
+    ['2027-05-28','TCMB Finansal İstikrar Raporu','medium','TCMB'],
+    ['2027-06-10','TCMB Para Politikası Kurulu faiz kararı','high','TCMB'],
+    ['2027-06-17','TCMB Para Politikası Kurulu toplantı özeti','medium','TCMB']
+  ].map(([date,name,importance,sourceName])=>({countryCode:'TR',name,time:date+'T11:00:00+03:00',timeMode:'date',importance,sourceName,sourceUrl:'https://www.tcmb.gov.tr/wps/wcm/connect/TR/TCMB+TR/Main+Menu/Duyurular/Takvim'}))
+    .filter(x=>new Date(x.time).getTime()>=now);
+  const turkeyRaw=[...officialDates,...valid].sort((a,b)=>new Date(a.time)-new Date(b.time));
+  const seen=new Set();
+  const turkey=turkeyRaw.filter(x=>{
+    const key=new Date(x.time).toISOString().slice(0,10)+'|'+String(x.name).toLowerCase();
+    if(seen.has(key))return false;seen.add(key);return true;
+  }).slice(0,14);
+  const usRows=await fetchJson('https://biquote.io/api/calendar/upcoming?limit=100&countries=US&importance=medium');
+  const us=Array.isArray(usRows)?usRows.filter(x=>x&&String(x.countryCode).toUpperCase()==='US'&&x.name&&x.time).sort((a,b)=>new Date(a.time)-new Date(b.time)).slice(0,14):[];
+  const translateEvents=events=>mapLimit(events,4,async ev=>({...ev,...(ev.sourceName?{translatedName:ev.name,translationStatus:'official-turkish'}:await translateCalendarName(ev.name))}));
   const [translatedTurkey,translatedUs]=await Promise.all([translateEvents(turkey),translateEvents(us)]);
-  const value={updatedAt:new Date().toISOString(),source:'biquote economic calendar · Türkçeye çevrilmiş etkinlik adları',turkey:translatedTurkey,us:translatedUs};
+  const value={updatedAt:new Date().toISOString(),source:'Türkiye: biquote TR + TCMB resmî takvimi; ABD: biquote US',turkey:translatedTurkey,us:translatedUs};
   calendarCache={at:Date.now(),value};return value;
 }
 const server=http.createServer(async(req,res)=>{
