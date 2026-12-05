@@ -237,12 +237,14 @@ async function allData() {
     vix:'^VIX', eurusd:'EURUSD=X', gbpusd:'GBPUSD=X', usdjpy:'JPY=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
   };
   const keys=Object.keys(symbols);
-  const vals=await mapLimit(keys,6,k=>safeYahoo(symbols[k]));
-  const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-
   const bistSymbols=['THYAO.IS','ASELS.IS','BIMAS.IS','KCHOL.IS','AKBNK.IS','GARAN.IS','ISCTR.IS','YKBNK.IS','EREGL.IS','TUPRS.IS','FROTO.IS','TOASO.IS','SISE.IS','SAHOL.IS','TCELL.IS','TTKOM.IS','PGSUS.IS','SASA.IS','HEKTS.IS','ASTOR.IS','ENKAI.IS','MGROS.IS','ULKER.IS','PETKM.IS','KOZAL.IS','GUBRF.IS','OYAKC.IS','ALARK.IS','DOAS.IS','CCOLA.IS'];
   const usSymbols=['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AVGO','BRK-B','JPM','LLY','WMT','XOM','V','MA','COST','NFLX','ORCL','AMD','CRM','PLTR','BAC','CVX','KO','DIS','INTC','QCOM','UBER','GE','CAT'];
-  const [bistResults,usResults]=await Promise.all([mapLimit(bistSymbols,6,safeYahooStock),mapLimit(usSymbols,6,safeYahooStock)]);
+  const [vals,bistResults,usResults]=await Promise.all([
+    mapLimit(keys,12,k=>safeYahoo(symbols[k])),
+    mapLimit(bistSymbols,12,safeYahooStock),
+    mapLimit(usSymbols,12,safeYahooStock)
+  ]);
+  const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStocks=bistResults.filter(x=>x&&x.ok); market.usStocks=usResults.filter(x=>x&&x.ok); market.stocks=market.bistStocks;
   market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
