@@ -83,6 +83,21 @@ function buildMarketAssessment(market,macro) {
   if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut Fed politika faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);
   return {status:'ok',headline:`Genel görünüm: ${tone}`,details,method:'Fiyat değişimlerine dayalı kural tabanlı özet; haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};
 }
+async function ecbSeries(flow, key, label) {
+  return cached('ecb:'+flow+':'+key, async()=>{
+    const url='https://data-api.ecb.europa.eu/service/data/'+flow+'/'+key+'?format=csvdata&lastNObservations=1';
+    const csv=await fetchText(url);
+    const lines=csv.trim().split(/\r?\n/);
+    if(lines.length<2) throw new Error('ECB serisi boş');
+    const headers=lines[0].split(',');
+    const row=lines[lines.length-1].split(',');
+    const dateIndex=headers.indexOf('TIME_PERIOD'), valueIndex=headers.indexOf('OBS_VALUE');
+    const date=row[dateIndex], value=Number(row[valueIndex]);
+    if(!date || !Number.isFinite(value)) throw new Error('ECB verisi okunamadı');
+    return {value,date,source:'ECB Data Portal · '+label};
+  },3600000);
+}
+async function safeEcb(flow,key,label){try{return {ok:true,...await ecbSeries(flow,key,label)};}catch(e){return {ok:false,error:'ECB veri kaynağına ulaşılamadı'};}}
 async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
@@ -91,11 +106,11 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([
+  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation]=await Promise.allSettled([
     safeFx('USD','TRY'),safeFx('EUR','TRY'),
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
-    safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10')
+    safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),\n    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('ICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu')
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
   const news=await mapLimit(rawNews,2,async n=>{
@@ -103,12 +118,12 @@ async function allData() {
       const [translatedTitle,translatedSummary]=await Promise.all([translateToTurkish(n.title),translateToTurkish(n.summary)]);
       return {...n,translatedTitle,translatedSummary,translationStatus:'ok'};
     } catch(e) {
-      return {...n,translatedTitle:n.title,translatedSummary:n.summary,translationStatus:'unavailable'};
+      return {...n,translatedTitle:'Haber başlığı Türkçeye çevrilemedi',translatedSummary:'Bu haberin Türkçe özeti şu anda alınamıyor.',translationStatus:'unavailable'};
     }
   });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
-  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
+  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
 }
