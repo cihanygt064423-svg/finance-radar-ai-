@@ -23,7 +23,7 @@ async function yahoo(symbol) {
     const q=r.indicators.quote[0], closes=(q.close||[]).filter(x=>Number.isFinite(x));
     const price=Number(r.meta.regularMarketPrice ?? closes.at(-1));
     if(!Number.isFinite(price)) throw new Error('Fiyat yok');
-    const prev=Number(r.meta.chartPreviousClose ?? r.meta.previousClose ?? closes.at(-2));
+    const prev=Number.isFinite(closes.at(-2))?Number(closes.at(-2)):Number(r.meta.previousClose);
     return {price, change:Number.isFinite(prev)&&prev!==0?(price-prev)/prev*100:null, currency:r.meta.currency||'', time:r.meta.regularMarketTime?new Date(r.meta.regularMarketTime*1000).toISOString():null, source:'Yahoo Finance · gecikmeli/sağlayıcı koşullarına bağlı'};
   }, 60_000);
 }
