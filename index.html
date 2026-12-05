@@ -187,7 +187,7 @@ async function loadEconomicCalendar(){
     const when=Number.isNaN(date.getTime())?'Tarih belirtilmemiş':date.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'short',hour:exact?'2-digit':undefined,minute:exact?'2-digit':undefined});
     const title=document.createElement('b');title.textContent=ev.translatedName||ev.name;title.style.cssText='display:block;font-size:12px';
     const meta=document.createElement('small');meta.style.cssText='display:block;color:var(--muted);font-size:10px;margin-top:3px';
-    meta.textContent=when+' · '+(ev.importance==='high'?'Yüksek önem':'Orta önem')+(ev.actual!==null&&ev.actual!==undefined?' · Gerçekleşen: '+ev.actual:'')+(ev.forecast!==null&&ev.forecast!==undefined?' · Beklenti: '+ev.forecast:'')+(ev.previous!==null&&ev.previous!==undefined?' · Önceki: '+ev.previous:'');
+    meta.textContent=when+' · '+(ev.importance==='high'?'Yüksek önem':'Orta önem')+(ev.actual!==null&&ev.actual!==undefined?' · Gerçekleşen: '+ev.actual:'')+(ev.forecast!==null&&ev.forecast!==undefined?' · Beklenti: '+ev.forecast:'')+(ev.previous!==null&&ev.previous!==undefined?' · Önceki: '+ev.previous:'')+(ev.sourceName?' · Kaynak: '+ev.sourceName:'');
     row.append(title,meta);el.append(row);
    });
   };
