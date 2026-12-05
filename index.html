@@ -73,8 +73,8 @@
           <div class="module"><b>ECB mevduat faizi</b><small id="macro-ecb-rate">Yükleniyor</small></div>
           <div class="module"><b>Türkiye TÜFE yıllık enflasyon</b><small id="macro-tr-cpi">TCMB verisi yükleniyor</small></div>
           <div class="module"><b>TCMB AOFM (politika faizi değildir)</b><small id="macro-tr-funding">EVDS API anahtarı bekleniyor</small></div>
-          <div class="module"><b>Büyüme</b><small>GSYH · PMI · istihdam</small></div>
-          <div class="module"><b>Tahvil piyasası</b><small>Getiriler · risk primi</small></div>
+          <div class="module"><b>ABD reel GSYH büyümesi (çeyreklik, yıllıklandırılmış)</b><small id="macro-gdp">Yükleniyor</small></div>
+          <div class="module"><b>ABD tarım dışı istihdam (aylık değişim)</b><small id="macro-payroll">Yükleniyor</small></div>
           <div class="module"><b>Takvim</b><small>Yaklaşan veri ve kararlar</small></div>
         </div>
       </article>
@@ -110,7 +110,7 @@ const fx=m.usdtry;const oz=m.gold;
 put("gramgold",fx&&fx.ok&&oz&&oz.ok?fmt(oz.price*fx.price/31.1034768,2):"—");
 put("gold-meta",fx&&fx.ok&&oz&&oz.ok?["Yaklaşık hesap: COMEX ons altın × USD/TRY / 31,1034768","Yerel prim ve makas hariç",oz.source,oz.time?"Altın zamanı "+new Date(oz.time).toLocaleString("tr-TR"):"",fx.source,fx.date?"Kur tarihi "+fx.date:""].filter(Boolean).join(" · "):"Kur veya altın kaynağı bekleniyor");
 const q=d.macro||{},mv=(x,u)=>x&&x.ok?fmt(x.value,2)+u+" · "+(x.source||"Kaynak belirtilmedi")+" · "+(x.date||"Tarih belirtilmedi"):x&&x.error?x.error:"Veri alınamadı";
-put("macro-cpi",mv(q.cpi,""));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));put("macro-euro-cpi",mv(q.euroInflation,"%"));put("macro-ecb-rate",mv(q.euroRate,"%"));put("macro-tr-cpi",mv(q.turkeyInflation,"%"));put("macro-tr-funding",mv(q.turkeyFunding,"%"));
+put("macro-cpi",mv(q.cpi,""));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));put("macro-euro-cpi",mv(q.euroInflation,"%"));put("macro-ecb-rate",mv(q.euroRate,"%"));put("macro-tr-cpi",mv(q.turkeyInflation,"%"));put("macro-tr-funding",mv(q.turkeyFunding,"%"));put("macro-gdp",mv(q.usGdp,"%"));put("macro-payroll",mv(q.usPayroll," bin"));
 const an=d.analysis||{};put("analysis-headline",an.headline||"Değerlendirme oluşturulamadı");const ad=document.getElementById("analysis-details");if(ad){ad.innerHTML="";(an.details||[]).forEach(t=>{const p=document.createElement("div");p.className="rowitem";p.textContent=t;ad.append(p);});}put("analysis-method",an.method||"Analiz verisi bekleniyor.");
 const list=document.getElementById("news-list");if(list){list.innerHTML="";if(d.news&&d.news.length){for(const n of d.news){const a=document.createElement("a");a.href=n.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent=n.translatedTitle||n.title;a.style.cssText="color:#edf3fb;text-decoration:none;font-size:12px";const summary=document.createElement("div");summary.className="muted";summary.style.cssText="font-size:11px;margin-top:4px";summary.textContent=n.translatedSummary||"Türkçe özet şu an alınamadı.";const meta=document.createElement("div");meta.className="muted";meta.textContent=n.source+" · "+(n.published||"Tarih belirtilmemiş")+(n.translationStatus==="ok"?" · Türkçe":n.translationStatus==="partial"?" · Kısmi çeviri":" · Çeviri yok");const item=document.createElement("div");item.append(a,summary,meta);list.append(item);}}else list.textContent="Haber kaynağına şu an ulaşılamadı.";}
 put("data-footer","Son kontrol: "+new Date(d.updatedAt).toLocaleString("tr-TR")+" · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.");
