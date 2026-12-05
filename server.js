@@ -81,6 +81,12 @@ async function fred(id) {
     if(!prior||!Number(prior[1])) throw new Error('FRED TÜFE karşılaştırma verisi yok');
     return {value:(value/Number(prior[1])-1)*100,date,source:'FRED · ABD TÜFE yıllık değişim'};
   }
+  if(id==='PAYEMS') {
+    const previous=Number(rows.at(-2)?.[1]);
+    if(!Number.isFinite(previous)) throw new Error('FRED istihdam karşılaştırma verisi yok');
+    return {value:value-previous,date,source:'FRED / BLS · ABD tarım dışı istihdam aylık değişim (bin kişi)'};
+  }
+  if(id==='A191RL1Q225SBEA') return {value,date,source:'FRED / BEA · ABD reel GSYH çeyreklik büyüme, yıllıklandırılmış'};
   return {value,date,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
 async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false};} }
@@ -168,13 +174,14 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation,trAofm,trCpi]=await Promise.allSettled([
+  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation,trAofm,trCpi,gdp,payroll]=await Promise.allSettled([
     safeFx('USD','TRY'),safeFx('EUR','TRY'),
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
     safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
-    safeEvds('TP.APIFON4',0),safeTurkeyCpi()
+    safeEvds('TP.APIFON4',0),safeTurkeyCpi(),
+    safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS')
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,2,async n=>{
@@ -192,7 +199,7 @@ async function allData() {
   });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
-  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false},turkeyFunding:trAofm.status==='fulfilled'?trAofm.value:{ok:false},turkeyInflation:trCpi.status==='fulfilled'?trCpi.value:{ok:false}};
+  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false},turkeyFunding:trAofm.status==='fulfilled'?trAofm.value:{ok:false},turkeyInflation:trCpi.status==='fulfilled'?trCpi.value:{ok:false},usGdp:gdp.status==='fulfilled'?gdp.value:{ok:false},usPayroll:payroll.status==='fulfilled'?payroll.value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
 }
