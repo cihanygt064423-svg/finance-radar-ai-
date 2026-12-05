@@ -66,7 +66,7 @@ async function fred(id) {
   return {value:Number(value),date,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
 async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false};} }
-async function allData() {
+async function mapLimit(items, limit, fn) {\n  const out=new Array(items.length); let next=0;\n  await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;out[i]=await fn(items[i],i);}}));\n  return out;\n}\nfunction buildMarketAssessment(market,macro) {\n  const items=[];\n  const add=(label,key)=>{const x=market[key];if(x&&x.ok&&Number.isFinite(x.change))items.push({label,change:x.change});};\n  add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('DAX','dax');add('Ons altın','gold');add('Brent petrol','brent');add('Bitcoin','btc');\n  if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için en az bir piyasa göstergesinin değişim verisi gerekli.'],method:'Şeffaf eşik kuralları; üretken yapay zekâ değildir.'};\n  const avg=items.reduce((a,x)=>a+x.change,0)/items.length;\n  const best=[...items].sort((a,b)=>b.change-a.change)[0],worst=[...items].sort((a,b)=>a.change-b.change)[0];\n  const tone=avg>0.35?'pozitif':avg< -0.35?'negatif':'karışık / yatay';\n  const details=[`Takip edilen ${items.length} göstergenin ortalama günlük değişimi: ${avg>=0?'+':''}${avg.toFixed(2)}%.`,`En güçlü görünüm: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf görünüm: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];\n  if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut Fed politika faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);\n  return {status:'ok',headline:`Genel görünüm: ${tone}`,details,method:'Fiyat değişimlerine dayalı kural tabanlı özet; haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};\n}\nasync function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
     nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
@@ -81,7 +81,7 @@ async function allData() {
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10')
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
-  const news=await Promise.all(rawNews.map(async n=>{
+  const news=await mapLimit(rawNews,2,async n=>{
     try {
       const [translatedTitle,translatedSummary]=await Promise.all([translateToTurkish(n.title),translateToTurkish(n.summary)]);
       return {...n,translatedTitle,translatedSummary,translationStatus:'ok'};
@@ -92,7 +92,7 @@ async function allData() {
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
   const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
-  return {updatedAt:new Date().toISOString(),market,news,macro,newsStatus:news.length?'ok':'unavailable'};
+  const analysis=buildMarketAssessment(market,macro);\n  return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
