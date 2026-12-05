@@ -67,10 +67,15 @@ async function frankfurter(base, quote) {
 async function safeFx(base, quote) {try{return {ok:true,...await frankfurter(base,quote)};}catch(e){return {ok:false,error:'Kur kaynağı yanıt vermedi'};}}
 async function fred(id) {
   const csv=await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+encodeURIComponent(id));
-  const lines=csv.trim().split(/\r?\n/), last=lines.slice(1).reverse().find(x=>x.split(',')[1] && x.split(',')[1]!=='.');
-  if(!last) throw new Error('FRED seri yok');
-  const [date,value]=last.split(',');
-  return {value:Number(value),date,source:'FRED · ABD resmî ekonomik veri serisi'};
+  const rows=csv.trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(x=>x[1]&&x[1]!=='.'&&Number.isFinite(Number(x[1])));
+  if(!rows.length) throw new Error('FRED seri yok');
+  const [date,raw]=rows[rows.length-1], value=Number(raw);
+  if(id==='CPIAUCSL') {
+    const prior=rows.find(x=>x[0]===String(Number(date.slice(0,4))-1)+date.slice(4));
+    if(!prior||!Number(prior[1])) throw new Error('FRED TÜFE karşılaştırma verisi yok');
+    return {value:(value/Number(prior[1])-1)*100,date,source:'FRED · ABD TÜFE yıllık değişim'};
+  }
+  return {value,date,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
 async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false};} }
 async function mapLimit(items, limit, fn) {
