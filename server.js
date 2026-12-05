@@ -4,6 +4,24 @@ const path = require('node:path');
 const PORT = Number(process.env.PORT || 10000);
 const cache = new Map();
 const TTL = 60_000;
+let dashboardData = null;
+let dashboardAt = 0;
+let dashboardRefreshing = false;
+let dashboardWaiters = [];
+let latestAiAnalysis = {status:'pending',headline:'AI analizi arka planda hazırlanıyor',text:'Piyasa verileri yüklenirken AI analizi ayrı olarak hazırlanıyor.'};
+function refreshDashboard() {
+  if (dashboardRefreshing) return;
+  dashboardRefreshing = true;
+  allData().then(data => {
+    dashboardData = {...data, aiAnalysis: latestAiAnalysis.status==='pending' ? data.aiAnalysis : latestAiAnalysis};
+    dashboardAt = Date.now();
+    cache.set('dashboard',{value:dashboardData,at:dashboardAt});
+    for (const resolve of dashboardWaiters.splice(0)) resolve(dashboardData);
+  }).catch(err => {
+    console.error('[dashboard] refresh failed:',String(err&&err.message||err).slice(0,180));
+    for (const resolve of dashboardWaiters.splice(0)) resolve(dashboardData);
+  }).finally(() => { dashboardRefreshing = false; });
+}
 
 async function fetchText(url) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 FinanceRadarAI/1.0', 'Accept': 'application/json,text/xml,text/csv,*/*' } });
@@ -252,19 +270,29 @@ async function allData() {
   const mr=macroResults;
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyFunding:mr[6].status==='fulfilled'?mr[6].value:{ok:false},turkeyInflation:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usGdp:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usPayroll:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usClaims:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usCurve:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usPce:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usIndustrialProduction:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usRetailSales:mr[14].status==='fulfilled'?mr[14].value:{ok:false},usSentiment:mr[15].status==='fulfilled'?mr[15].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
-  const aiAnalysis=await getAiAnalysis(market,macro,news,analysis);
   const translatedNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'ok',translationError:''}));
-  return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
+  getAiAnalysis(market,macro,news,analysis).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[ai] background analysis failed:',String(err&&err.message||err).slice(0,140)));
+  return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
   if(req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
   if(req.url==='/api/market'||req.url==='/api/dashboard'){
-    try{const data=await cached('dashboard',allData,60000);res.writeHead(200,headers);return res.end(JSON.stringify(data));}
-    catch(e){res.writeHead(502,headers);return res.end(JSON.stringify({error:'Veri servisi geçici olarak yanıt vermedi'}));}
+    if(dashboardData){
+      res.writeHead(200,headers);res.end(JSON.stringify(dashboardData));
+      if(Date.now()-dashboardAt>TTL) refreshDashboard();
+      return;
+    }
+    try{
+      const pending=new Promise(resolve=>dashboardWaiters.push(resolve));
+      refreshDashboard();
+      const data=await Promise.race([pending,new Promise(resolve=>setTimeout(()=>resolve(null),55000))]);
+      if(data){res.writeHead(200,headers);return res.end(JSON.stringify(data));}
+      res.writeHead(503,headers);return res.end(JSON.stringify({error:'İlk veri hazırlığı sürüyor; kısa süre sonra tekrar deneyin'}));
+    }catch(e){res.writeHead(502,headers);return res.end(JSON.stringify({error:'Veri servisi geçici olarak yanıt vermedi'}));}
   }
   const pathname=req.url.split('?')[0], file=pathname==='/'?'index.html':path.basename(pathname);
   const filePath=path.join(__dirname,'public',file);
   fs.readFile(filePath,(err,body)=>{if(err){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream'});res.end(body);});
 });
-server.listen(PORT,'0.0.0.0',()=>console.log('Finance Radar listening on '+PORT));
+server.listen(PORT,'0.0.0.0',()=>{console.log('Finance Radar listening on '+PORT);refreshDashboard();});
