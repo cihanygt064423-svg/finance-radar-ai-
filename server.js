@@ -11,6 +11,11 @@ async function fetchText(url) {
   return r.text();
 }
 async function fetchJson(url) { return JSON.parse(await fetchText(url)); }
+async function fetchJsonPost(url, body, headers={}) {
+  const r=await fetch(url,{method:'POST',signal:AbortSignal.timeout(20000),headers:{'Content-Type':'application/json','User-Agent':'FinanceRadarAI/1.0',...headers},body:JSON.stringify(body)});
+  if(!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
 async function cached(key, fn, ttl=TTL) {
   const old=cache.get(key); if(old && Date.now()-old.at<ttl) return old.value;
   const value=await fn(); cache.set(key,{value,at:Date.now()}); return value;
@@ -41,45 +46,17 @@ async function rss(url, source) {
 async function translateToTurkish(text) {
   const clean=String(text||'').trim();
   if(!clean) return '';
+  if(!process.env.AZURE_TRANSLATOR_KEY || !process.env.AZURE_TRANSLATOR_REGION) {
+    throw new Error('Azure Translator anahtarı ve bölgesi gerekli; ücretsiz F0 katmanı kullanılabilir');
+  }
   return cached('tr:'+clean,async()=>{
-    const primaryText=clean.slice(0,700);
-    try {
-      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
-      const data=await fetchJson(url);
-      const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
-      if(translated) return translated;
-      console.warn('[translation] Google returned empty result');
-    } catch(e) {
-      console.warn('[translation] Google API host failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
-    }
-    try {
-      const alternate='https://translate.google.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(primaryText);
-      const data=await fetchJson(alternate);
-      const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
-      if(translated) return translated;
-      console.warn('[translation] Google alternate host returned empty result');
-    } catch(e) {
-      console.warn('[translation] Google alternate host failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
-    }
-    let fallbackText='';
-    for(const ch of clean) {
-      if(Buffer.byteLength(fallbackText+ch,'utf8')>400) break;
-      fallbackText+=ch;
-    }
-    if(!fallbackText) throw new Error('Çevrilecek metin boş');
-    const fallback='https://api.mymemory.translated.net/get?q='+encodeURIComponent(fallbackText)+'&langpair=en%7Ctr';
-    let data;
-    try {
-      data=await fetchJson(fallback);
-    } catch(e) {
-      console.warn('[translation] MyMemory request failed:',e && e.message ? String(e.message).slice(0,120) : 'unknown');
-      throw new Error('Çeviri sağlayıcılarına ulaşılamadı');
-    }
-    const translated=data && data.responseData && data.responseData.translatedText;
-    if(!translated || Number(data.responseStatus)!==200) {
-      console.warn('[translation] MyMemory rejected request:',data && data.responseStatus, data && data.responseDetails ? String(data.responseDetails).slice(0,120) : '');
-      throw new Error('MyMemory çeviri yanıtı geçersiz');
-    }
+    const url='https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=tr';
+    const result=await fetchJsonPost(url,[{Text:clean.slice(0,4500)}],{
+      'Ocp-Apim-Subscription-Key':process.env.AZURE_TRANSLATOR_KEY,
+      'Ocp-Apim-Subscription-Region':process.env.AZURE_TRANSLATOR_REGION
+    });
+    const translated=result&&result[0]&&result[0].translations&&result[0].translations[0]&&result[0].translations[0].text;
+    if(!translated) throw new Error('Azure Translator boş yanıt verdi');
     return translated;
   },86400000);
 }
@@ -119,14 +96,17 @@ async function mapLimit(items, limit, fn) {
 function buildMarketAssessment(market,macro) {
   const items=[];
   const add=(label,key)=>{const x=market[key];if(x&&x.ok&&Number.isFinite(x.change))items.push({label,change:x.change});};
-  add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('DAX','dax');add('Ons altın','gold');add('Brent petrol','brent');add('Bitcoin','btc');
+  add('BIST 100','bist100');add('S&P 500','sp500');add('Nasdaq','nasdaq');add('Dow Jones','dow');add('DAX','dax');add('Nikkei 225','nikkei');add('Ons altın','gold');add('Gümüş','silver');add('Bakır','copper');add('Brent petrol','brent');add('WTI petrol','wti');add('Bitcoin','btc');add('VIX','vix');
   if(!items.length)return {status:'insufficient',headline:'Yeterli piyasa verisi yok',details:['Değerlendirme için günlük değişim bilgisi bulunan en az bir piyasa göstergesi gerekli.'],method:'Şeffaf yön genişliği kuralları; üretken yapay zekâ değildir.'};
   const positive=items.filter(x=>x.change>0.10), negative=items.filter(x=>x.change< -0.10), neutral=items.length-positive.length-negative.length;
   const best=[...items].sort((a,b)=>b.change-a.change)[0],worst=[...items].sort((a,b)=>a.change-b.change)[0];
   const tone=positive.length>=Math.ceil(items.length*0.6)?'pozitif ağırlıklı':negative.length>=Math.ceil(items.length*0.6)?'negatif ağırlıklı':'karma / yön birliği zayıf';
   const details=[`Günlük yön: ${positive.length} gösterge yükselişte, ${negative.length} düşüşte, ${neutral} yatay (toplam ${items.length}).`,`En güçlü günlük değişim: ${best.label} (${best.change>=0?'+':''}${best.change.toFixed(2)}%).`,`En zayıf günlük değişim: ${worst.label} (${worst.change>=0?'+':''}${worst.change.toFixed(2)}%).`];
-  if(macro.fedFunds&&macro.fedFunds.ok)details.push(`Son mevcut efektif federal fonlama faizi verisi: %${macro.fedFunds.value} (${macro.fedFunds.date}); açıklanma gecikmesi olabilir.`);
-  return {status:'ok',headline:`Gösterge dağılımı: ${tone}`,details,method:'Varlıklar eşit sayılır; günlük değişim yönü esas alınır. Kural tabanlıdır, haberleri yorumlamaz ve yatırım tavsiyesi değildir.'};
+  const vix=market.vix;if(vix&&vix.ok)details.push(`VIX oynaklık endeksi: ${vix.price.toFixed(2)}; günlük değişim ${vix.change===null?'yok':(vix.change>=0?'+':'')+vix.change.toFixed(2)+'%'}.`);
+  if(macro.fedFunds&&macro.fedFunds.ok)details.push(`ABD efektif federal fonlama faizi: %${macro.fedFunds.value} (${macro.fedFunds.date}).`);
+  if(macro.usClaims&&macro.usClaims.ok)details.push(`ABD ilk işsizlik maaşı başvuruları: ${macro.usClaims.value.toFixed(0)} bin (${macro.usClaims.date}).`);
+  if(macro.usCurve&&macro.usCurve.ok)details.push(`ABD 10 yıl-2 yıl tahvil farkı: %${macro.usCurve.value.toFixed(2)} (${macro.usCurve.date}).`);
+  return {status:'ok',headline:`Gösterge dağılımı: ${tone}`,details,method:'Çoklu piyasa yönü ve makro göstergelerle oluşturulmuş kural tabanlı özet; üretken AI değildir ve yatırım tavsiyesi değildir.'};
 }
 async function ecbSeries(flow, key, label) {
   return cached('ecb:'+flow+':'+key, async()=>{
@@ -187,25 +167,56 @@ async function safeTurkeyCpi() {
     return {ok:false,error:'Türkiye TÜFE verisi alınamadı'};
   }
 }
+async function getAiAnalysis(market,macro,news,ruleBased) {
+  if(!process.env.OPENROUTER_API_KEY) return {status:'needs_key',headline:'Gerçek AI analizi etkin değil',details:['OpenRouter ücretsiz model erişimi için OPENROUTER_API_KEY gerekiyor.','Anahtar eklenene kadar aşağıdaki kural tabanlı piyasa özeti gösterilir.'],source:'OpenRouter · ücretsiz model yönlendiricisi'};
+  const compactMarket=Object.fromEntries(Object.entries(market).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time}:null]));
+  const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
+  const headlines=news.slice(0,8).map(n=>({title:n.translatedTitle||n.title,summary:n.translatedSummary||n.summary,source:n.source}));
+  try {
+    const response=await cached('ai:market-analysis',async()=>{
+      const result=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
+        model:'openrouter/free',
+        temperature:0.2,
+        max_tokens:650,
+        messages:[
+          {role:'system',content:'Sen finansal piyasa analistisin. Yalnızca verilen verilerden Türkçe, kısa ve dengeli bir piyasa değerlendirmesi üret. Veri olmayan konuda çıkarım yapma. Fiyat yönü, risk iştahı, döviz/emtia ilişkisi ve makro görünümü değerlendir. Haber başlıklarını doğrulanmış gerçek gibi değil, kaynak başlığı olarak ele al. Yatırım tavsiyesi, kesin tahmin veya al-sat emri verme. Yanıtı 3-5 kısa paragraf olarak yaz.'},
+          {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
+        ]
+      },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
+      const content=result&&result.choices&&result.choices[0]&&result.choices[0].message&&result.choices[0].message.content;
+      if(!content)throw new Error('AI sağlayıcısından boş yanıt');
+      return String(content).trim();
+    },900000);
+    return {status:'ok',headline:'AI piyasa değerlendirmesi',text:response,source:'OpenRouter · seçilen ücretsiz model',updatedAt:new Date().toISOString()};
+  } catch(e) {
+    console.warn('[ai] analysis failed:',e&&e.message?String(e.message).slice(0,140):'unknown');
+    return {status:'error',headline:'AI analizi şu anda üretilemedi',details:['OpenRouter isteği başarısız oldu; kural tabanlı özet kullanılabilir.'],error:e&&e.message?String(e.message).slice(0,120):'AI isteği başarısız'};
+  }
+}
 async function allData() {
   const symbols={
-    bist100:'XU100.IS', gold:'GC=F', brent:'BZ=F', sp500:'^GSPC',
-    nasdaq:'^IXIC', dax:'^GDAXI', eurusd:'EURUSD=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
+    bist100:'XU100.IS', gold:'GC=F', silver:'SI=F', copper:'HG=F', brent:'BZ=F', wti:'CL=F', natgas:'NG=F',
+    sp500:'^GSPC', nasdaq:'^IXIC', dow:'^DJI', russell:'^RUT', dax:'^GDAXI', ftse:'^FTSE', nikkei:'^N225', shanghai:'000001.SS',
+    vix:'^VIX', eurusd:'EURUSD=X', gbpusd:'GBPUSD=X', usdjpy:'JPY=X', dxy:'DX-Y.NYB', btc:'BTC-USD', eth:'ETH-USD'
   };
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10,ecbRate,ecbInflation,trAofm,trCpi,gdp,payroll]=await Promise.allSettled([
-    safeFx('USD','TRY'),safeFx('EUR','TRY'),
-    cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
-    cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
-    safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
-    safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
-    safeEvds('TP.APIFON4',0),safeTurkeyCpi(),
-    safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS')
+  const [usdtry,eurtry,cnbc,bbc,macroResults]=await Promise.all([
+    Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
+    Promise.allSettled([
+      cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
+      cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000)
+    ]),
+    Promise.allSettled([
+      safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
+      safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
+      safeEvds('TP.APIFON4',0),safeTurkeyCpi(),safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS'),
+      safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT')
+    ])
   ]);
-  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
-  const news=await mapLimit(rawNews,2,async n=>{
+  const rawNews=[...(cnbc[0].status==='fulfilled'?cnbc[0].value:[]),...(bbc[1].status==='fulfilled'?bbc[1].value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
+  const news=await mapLimit(rawNews,1,async n=>{
     const marker='\n\n###SUMMARY###\n';
     const title=String(n.title||'').trim().slice(0,180);
     const summary=String(n.summary||'').trim().slice(0,200);
@@ -219,14 +230,17 @@ async function allData() {
       return {...n,translatedTitle:translatedTitle||'Haber başlığı çevrilemedi',translatedSummary:translatedSummary||'Türkçe özet mevcut değil.',translationStatus:translatedTitle?(translatedSummary?'ok':'partial'):'unavailable'};
     } catch(error) {
       console.warn('[translation] item failed', {source:n.source,error:error&&error.message?String(error.message).slice(0,120):'unknown'});
-      return {...n,translatedTitle:'Haber başlığı Türkçeye çevrilemedi',translatedSummary:'Bu haberin Türkçe özeti şu anda alınamıyor.',translationStatus:'unavailable'};
+      const reason=error&&error.message?String(error.message):'Çeviri yapılamadı';
+      return {...n,translatedTitle:n.title,translatedSummary:n.summary||'Bu haberin Türkçe özeti şu anda alınamıyor.',translationStatus:'unavailable',translationError:reason};
     }
   });
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
-  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false},euroRate:ecbRate.status==='fulfilled'?ecbRate.value:{ok:false},euroInflation:ecbInflation.status==='fulfilled'?ecbInflation.value:{ok:false},turkeyFunding:trAofm.status==='fulfilled'?trAofm.value:{ok:false},turkeyInflation:trCpi.status==='fulfilled'?trCpi.value:{ok:false},usGdp:gdp.status==='fulfilled'?gdp.value:{ok:false},usPayroll:payroll.status==='fulfilled'?payroll.value:{ok:false}};
+  const mr=macroResults;
+  const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyFunding:mr[6].status==='fulfilled'?mr[6].value:{ok:false},turkeyInflation:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usGdp:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usPayroll:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usClaims:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usCurve:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usPce:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usIndustrialProduction:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usRetailSales:mr[14].status==='fulfilled'?mr[14].value:{ok:false},usSentiment:mr[15].status==='fulfilled'?mr[15].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
-  return {updatedAt:new Date().toISOString(),market,news,macro,analysis,newsStatus:news.length?'ok':'unavailable'};
+  const aiAnalysis=await getAiAnalysis(market,macro,news,analysis);
+  return {updatedAt:new Date().toISOString(),market,news,macro,analysis,aiAnalysis,newsStatus:news.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
