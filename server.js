@@ -262,7 +262,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
           content=(response.candidates&&response.candidates[0]&&response.candidates[0].content&&response.candidates[0].content.parts||[]).map(x=>x.text||'').join('').trim();
           if(content){usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
           else lastError='Gemini boş yanıt döndürdü';
-        }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);}
+        }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] Gemini request failed:',String(err&&err.message||err).slice(0,220));}
       }
       if(!content&&process.env.OPENROUTER_API_KEY){
         const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
@@ -375,7 +375,16 @@ async function getEconomicCalendar() {
   if(!Array.isArray(rows)) throw new Error('Takvim kaynağı beklenmeyen yanıt verdi');
   const valid=rows.filter(x=>x&&['TR','US'].includes(x.countryCode)&&x.name&&x.time)
     .sort((a,b)=>new Date(a.time)-new Date(b.time));
-  const value={updatedAt:new Date().toISOString(),source:'biquote economic calendar · upstream schedule',turkey:valid.filter(x=>x.countryCode==='TR'),us:valid.filter(x=>x.countryCode==='US')};
+  const turkey=valid.filter(x=>x.countryCode==='TR').slice(0,14);
+  const translated=await mapLimit(turkey,4,async ev=>{
+    try{
+      const url='https://api.mymemory.translated.net/get?q='+encodeURIComponent(String(ev.name).slice(0,450))+'&langpair=en|tr';
+      const result=await fetchJson(url);
+      const text=result&&result.responseData&&result.responseData.translatedText;
+      return {...ev,translatedName:text&&String(text).trim()?decode(String(text)):ev.name};
+    }catch(e){return {...ev,translatedName:ev.name};}
+  });
+  const value={updatedAt:new Date().toISOString(),source:'biquote economic calendar · upstream schedule',turkey:translated,us:valid.filter(x=>x.countryCode==='US').slice(0,14)};
   calendarCache={at:Date.now(),value};return value;
 }
 const server=http.createServer(async(req,res)=>{
