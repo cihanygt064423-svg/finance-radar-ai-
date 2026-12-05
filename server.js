@@ -202,7 +202,7 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,macroResults]=await Promise.all([
+  const [fxResults,newsResults,macroResults]=await Promise.all([
     Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
     Promise.allSettled([
       cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
@@ -215,7 +215,8 @@ async function allData() {
       safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT')
     ])
   ]);
-  const rawNews=[...(cnbc[0].status==='fulfilled'?cnbc[0].value:[]),...(bbc[1].status==='fulfilled'?bbc[1].value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
+  const usdtry=fxResults[0],eurtry=fxResults[1],cnbc=newsResults[0],bbc=newsResults[1];
+  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,1,async n=>{
     const marker='\n\n###SUMMARY###\n';
     const title=String(n.title||'').trim().slice(0,180);
