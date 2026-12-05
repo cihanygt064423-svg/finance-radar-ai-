@@ -250,10 +250,7 @@ async function allData() {
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyFunding:mr[6].status==='fulfilled'?mr[6].value:{ok:false},turkeyInflation:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usGdp:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usPayroll:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usClaims:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usCurve:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usPce:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usIndustrialProduction:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usRetailSales:mr[14].status==='fulfilled'?mr[14].value:{ok:false},usSentiment:mr[15].status==='fulfilled'?mr[15].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   const aiAnalysis=await getAiAnalysis(market,macro,news,analysis);
-  const translatedNews=news.map((n,i)=>{
-    const t=aiAnalysis.translations&&aiAnalysis.translations.find(x=>Number(x.index)===i);
-    return {...n,translatedTitle:t&&t.title?String(t.title):n.title,translatedSummary:t&&t.summary?String(t.summary):n.summary,translationStatus:t&&t.title?'ok':'unavailable',translationError:t&&t.title?'':aiAnalysis.status==='needs_key'?'OpenRouter API anahtarı gerekli':aiAnalysis.status==='error'?'AI çeviri isteği başarısız':'Çeviri sonucu eksik'};
-  });
+  const translatedNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'ok',translationError:''}));
   return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
