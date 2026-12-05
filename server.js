@@ -161,22 +161,31 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
   const headlines=news.slice(0,12).map((n,index)=>({index,title:n.title,summary:n.summary,source:n.source}));
   try {
     const result=await cached('ai:market-analysis-and-translation',async()=>{
-      const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-        model:'openrouter/free',temperature:0.1,max_tokens:2600,
-        provider:{sort:'throughput'},
-        response_format:{type:'json_object'},
-        messages:[
-          {role:'system',content:'Finansal piyasa analisti ve İngilizce-Türkçe haber çevirmeni olarak çalış. Yalnızca verilen verileri kullan. Her haberin başlığını ve özetini anlamı koruyarak doğal Türkçeye çevir. Ardından fiyat hareketleri, risk iştahı, döviz, emtia, oynaklık ve makro göstergeleri birlikte değerlendir. Veri olmayan konuda çıkarım yapma. Kesin tahmin, al-sat emri veya yatırım tavsiyesi verme. SADECE geçerli JSON döndür; Markdown kullanma. Şema: {"analysis":"Türkçe analiz metni","translations":[{"index":0,"title":"Türkçe başlık","summary":"Türkçe özet"}]}. Her haber için translations kaydı oluştur.'},
-          {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
-        ]
-      },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
-      const rawContent=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content;
-      const content=Array.isArray(rawContent)?rawContent.map(x=>x&&x.text?x.text:'').join(''):rawContent;
-      if(!content)throw new Error('AI sağlayıcısı içerik döndürmedi; model veya ücretsiz sağlayıcı yoğun olabilir');
+      const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
+      let response=null, content='', lastError='AI sağlayıcısı içerik döndürmedi';
+      for(const model of models) {
+        try {
+          const candidate=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
+            model,temperature:0.1,max_tokens:3000,
+            provider:{sort:'throughput'},
+            messages:[
+              {role:'system',content:'Finansal piyasa analisti olarak yalnızca verilen verileri kullan. Piyasa fiyatlarını, risk iştahını, döviz, emtia ve makro göstergeleri birlikte değerlendir. Veri olmayan konuda çıkarım yapma. Kesin tahmin, al-sat emri veya yatırım tavsiyesi verme. Haber başlıkları ve özetleri zaten Türkçe; bunları değiştirmeden koru. SADECE geçerli JSON döndür; Markdown kullanma. Şema: {"analysis":"Türkçe, somut ve veriye dayalı piyasa analizi","translations":[]}. Analiz en az 5-8 cümle olsun.'},
+              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
+            ]
+          },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
+          const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
+          const rawContent=message&&message.content;
+          const textContent=Array.isArray(rawContent)?rawContent.map(x=>x&&x.text?x.text:'').join(''):rawContent;
+          if(textContent&&String(textContent).trim()) {response=candidate;content=String(textContent).trim();break;}
+          const choice=candidate&&candidate.choices&&candidate.choices[0];
+          lastError='Boş yanıt ('+model+', finish_reason='+(choice&&choice.finish_reason||'bilinmiyor')+', completion_tokens='+((candidate.usage&&candidate.usage.completion_tokens)||0)+')';
+        } catch(err) {lastError=String(err&&err.message||err).slice(0,160);}
+      }
+      if(!content)throw new Error(lastError);
       let parsed;
       try{parsed=JSON.parse(String(content).trim());}
       catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
-      return {analysis:String(parsed.analysis||''),translations:Array.isArray(parsed.translations)?parsed.translations:[]};
+      if(!parsed.analysis)throw new Error('AI yanıtında analiz alanı boş'); return {analysis:String(parsed.analysis),translations:Array.isArray(parsed.translations)?parsed.translations:[]};
     },3600000);
     return {status:'ok',headline:'AI piyasa değerlendirmesi',text:result.analysis,translations:result.translations,source:'OpenRouter · ücretsiz model',updatedAt:new Date().toISOString()};
   } catch(e) {
@@ -199,9 +208,7 @@ async function allData() {
       cached('rss:bloomberght',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT · Türkçe'),300000),
       cached('rss:trt-ekonomi',()=>rss('https://www.trthaber.com/ekonomi_articles.rss','TRT Haber Ekonomi · Türkçe'),300000),
       cached('rss:bbc-turkce',()=>rss('https://feeds.bbci.co.uk/turkce/rss.xml','BBC Türkçe'),300000),
-      cached('rss:google-tr',()=>rss('https://news.google.com/rss/search?q=borsa+OR+enflasyon+OR+faiz+OR+alt%C4%B1n+OR+petrol+OR+Fed&hl=tr&gl=TR&ceid=TR%3Atr','Google News · Türkçe'),300000),
-      cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC · English'),300000),
-      cached('rss:bbc-business',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business · English'),300000)
+
     ]),
     Promise.allSettled([
       safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
