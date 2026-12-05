@@ -234,53 +234,67 @@ function rankStocksForAi(rows,limit=20) {
   const seen=new Set();return [...strong,...weak].filter(x=>{if(seen.has(x.symbol))return false;seen.add(x.symbol);return true;}).slice(0,limit);
 }
 async function getAiAnalysis(market,macro,news,ruleBased) {
-  if(!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'OpenRouter API anahtarı tanımlı değil.');
+  if(!process.env.GEMINI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'Gemini veya OpenRouter API anahtarı tanımlı değil.');
   const compactMarket=Object.fromEntries(Object.entries(market).filter(([k])=>!['bistStocks','usStocks','assetSignals','stocks','bistMovers','usMovers'].includes(k)).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time,source:v.source}:null]));
   const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
   const headlines=(news||[]).slice(0,12).map((n,index)=>({index,title:n.translatedTitle||n.title,summary:n.translatedSummary||n.summary,source:n.source,published:n.published}));
-  const bistStocks=rankStocksForAi(market.bistStocks,20),usStocks=rankStocksForAi(market.usStocks,20);
+  const rank=(rows,limit=20)=>{
+    const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
+    const score=x=>(x.price>x.sma20?2:0)+(x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50?2:0)+(x.rsi14>=50&&x.rsi14<=68?1:0)+(x.change5d>0?1:0)+(x.volumeRatio>=1?1:0);
+    const strong=[...usable].sort((a,b)=>score(b)-score(a)||(b.change5d||0)-(a.change5d||0)).slice(0,Math.ceil(limit*.65));
+    const weak=[...usable].sort((a,b)=>score(a)-score(b)||(a.change5d||0)-(b.change5d||0)).slice(0,Math.floor(limit*.35));
+    const seen=new Set();return [...strong,...weak].filter(x=>{if(seen.has(x.symbol))return false;seen.add(x.symbol);return true;}).slice(0,limit);
+  };
+  const bistStocks=rank(market.bistStocks),usStocks=rank(market.usStocks);
   const assetSignals=(market.assetSignals||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)).map(x=>({name:x.name,category:x.category,symbol:x.symbol,price:x.price,currency:x.currency,change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,atr14:x.atr14,high20:x.high20,low20:x.low20,volumeRatio:x.volumeRatio}));
+  const systemPrompt='Sen Finance Radar AI için çalışan kıdemli, çok varlıklı piyasa araştırma analistisin. Kullanıcıya genel piyasa özeti değil, açık ve gerekçeli işlem kararı üret. BIST, ABD hisseleri, döviz, altın/gümüş, petrol ve kriptoyu ayrı varlık sınıfları olarak değerlendir. SADECE verilen verileri kullan; eksik veriyi, güncelliği veya kaynağı belirsiz seviyeyi uydurma. Veri zamanı eskiyse bunu açıkça söyle. Her varlık için eylem seçenekleri: AL, KADEMELİ AL, SAT, BEKLE, UZAK DUR. SAT mevcut uzun pozisyonu azalt/çık anlamındadır; açığa satış veya kaldıraç önerme. Dövizde AL/SAT hangi para biriminin alınıp satıldığını açık yaz (ör. USD/TRY AL = TL karşılığında USD almak). Altında ons altın ile yaklaşık gram altın TL verisini birbirinden ayır; yerel makas/prim dahil değilse belirt. Her piyasayı ayrı değerlendir. Teknikte fiyatın SMA20/SMA50 konumu, RSI14, 5g momentum, ATR14, 20g tepe/dip ve hacim teyidini kullan. Makroda enflasyon, faiz, istihdam, büyüme ve tahvil eğrisini; haberlerde yalnızca verilen başlık/özetleri dikkate al. Bir günlük hareketi tek başına AL/SAT nedeni yapma. Çok yükselmiş varlığı kovalamayı önerme; düşmüş varlığı otomatik ucuz sayma. Açıkça karar ver: koşullar yeterliyse AL veya KADEMELİ AL de; değilse BEKLE/UZAK DUR de. Her öneride 1-4 hafta veya 1-3 ay vade, güven düzeyi (0-100), giriş bölgesi, hedef bölgesi, zarar-kes/geçersizlik seviyesi ve ana gerekçe ver. Bu seviyeler veriden hesaplanamıyorsa “belirlenemiyor” yaz, rakam uydurma. En fazla 8 öneri üret; BIST/ABD/döviz-altın-emtiayı dengeli kapsa. Önce en güçlü fırsatları, sonra SAT/UZAK DUR kararlarını sırala. Kişinin portföyünü ve risk profilini bilmediğini unutma; kesin kazanç vaadi verme. Yalnızca geçerli JSON döndür: {"analysis":"Türkçe, net piyasa görünümü ve bugün ne yapılmalı özeti","recommendations":[{"asset":"varlık adı/kodu","category":"BIST|ABD|Döviz|Altın|Emtia|Kripto","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı kısa gerekçe","risk":"ana risk"}],"portfolio_note":"portföy bilinmediği için pozisyon büyüklüğü konusunda kısa uyarı"}.';
+  const userPayload={asOf:new Date().toISOString(),market:compactMarket,macro:compactMacro,assetSignals,bistStocks,usStocks,bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines,ruleBasedSummary:ruleBased};
   try {
     const result=await cached('ai:multi-asset-decision-analysis',async()=>{
-      const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
-      let content='',lastError='AI sağlayıcısı içerik döndürmedi',usedModel='';
-      for(const model of models) {
-        try {
-          const candidate=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-            model,temperature:0.15,max_tokens:6000,
-            provider:{sort:'throughput',allow_fallbacks:true},
-            messages:[
-              {role:'system',content:'Sen Finance Radar AI için çalışan kıdemli, çok varlıklı piyasa araştırma analistisin. Kullanıcıya genel piyasa özeti değil, açık ve gerekçeli işlem kararı üret. BIST, ABD hisseleri, döviz, altın/gümüş, petrol ve kriptoyu ayrı varlık sınıfları olarak değerlendir. SADECE verilen verileri kullan; eksik veriyi, güncelliği veya kaynağı belirsiz seviyeyi uydurma. Veri zamanı eskiyse bunu açıkça söyle. Her varlık için eylem seçenekleri: AL, KADEMELİ AL, SAT, BEKLE, UZAK DUR. SAT mevcut uzun pozisyonu azalt/çık anlamındadır; açığa satış veya kaldıraç önerme. Dövizde AL/SAT hangi para biriminin alınıp satıldığını açık yaz (ör. USD/TRY AL = TL karşılığında USD almak). Altında ons altın ile yaklaşık gram altın TL verisini birbirinden ayır; yerel makas/prim dahil değilse belirt. Her piyasayı ayrı değerlendir. Teknikte fiyatın SMA20/SMA50 konumu, RSI14, 5g momentum, ATR14, 20g tepe/dip ve hacim teyidini kullan. Makroda enflasyon, faiz, istihdam, büyüme ve tahvil eğrisini; haberlerde yalnızca verilen başlık/özetleri dikkate al. Bir günlük hareketi tek başına AL/SAT nedeni yapma. Çok yükselmiş varlığı kovalamayı önerme; düşmüş varlığı otomatik ucuz sayma. Açıkça karar ver: koşullar yeterliyse AL veya KADEMELİ AL de; değilse BEKLE/UZAK DUR de. Her öneride 1-4 hafta veya 1-3 ay vade, güven düzeyi (0-100), giriş bölgesi, hedef bölgesi, zarar-kes/geçersizlik seviyesi ve ana gerekçe ver. Bu seviyeler veriden hesaplanamıyorsa “belirlenemiyor” yaz, rakam uydurma. En fazla 8 öneri üret; BIST/ABD/döviz-altın-emtiayı dengeli kapsa. Önce en güçlü fırsatları, sonra SAT/UZAK DUR kararlarını sırala. Kişinin portföyünü ve risk profilini bilmediğini unutma; kesin kazanç vaadi verme. Yalnızca geçerli JSON döndür: {"analysis":"Türkçe, net piyasa görünümü ve bugün ne yapılmalı özeti","recommendations":[{"asset":"varlık adı/kodu","category":"BIST|ABD|Döviz|Altın|Emtia|Kripto","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı kısa gerekçe","risk":"ana risk"}],"portfolio_note":"portföy bilinmediği için pozisyon büyüklüğü konusunda kısa uyarı"}.'},
-              {role:'user',content:JSON.stringify({asOf:new Date().toISOString(),market:compactMarket,macro:compactMacro,assetSignals,bistStocks,usStocks,bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines,ruleBasedSummary:ruleBased})}
-            ]
-          },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
-          const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
-          const rawContent=message&&message.content;
-          const textContent=Array.isArray(rawContent)?rawContent.map(x=>x&&x.text?x.text:'').join(''):rawContent;
-          if(textContent&&String(textContent).trim()){content=String(textContent).trim();usedModel=candidate.model||model;break;}
-          const choice=candidate&&candidate.choices&&candidate.choices[0];
-          lastError='Boş yanıt ('+model+', finish_reason='+(choice&&choice.finish_reason||'bilinmiyor')+')';
-        } catch(err) {lastError=String(err&&err.message||err).slice(0,180);}
+      let content='',usedModel='',usedSource='',lastError='AI sağlayıcısı içerik döndürmedi';
+      if(process.env.GEMINI_API_KEY){
+        try{
+          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
+            systemInstruction:{parts:[{text:systemPrompt}]},
+            contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
+            generationConfig:{temperature:0.15,maxOutputTokens:6000,responseMimeType:'application/json'}
+          },{'x-goog-api-key':process.env.GEMINI_API_KEY});
+          content=(response.candidates&&response.candidates[0]&&response.candidates[0].content&&response.candidates[0].content.parts||[]).map(x=>x.text||'').join('').trim();
+          if(content){usedModel:'gemini-3.8-flash';usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
+          else lastError='Gemini boş yanıt döndürdü';
+        }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);}
+      }
+      if(!content&&process.env.OPENROUTER_API_KEY){
+        const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
+        for(const model of models){
+          try{
+            const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
+              model,temperature:0.15,max_tokens:6000,provider:{sort:'throughput',allow_fallbacks:true},
+              messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify(userPayload)}]
+            },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
+            const raw=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content;
+            content=(Array.isArray(raw)?raw.map(x=>x&&x.text||'').join(''):raw||'').trim();
+            if(content){usedModel=response.model||model;usedSource='OpenRouter · ücretsiz model rotası';break;}
+            lastError='OpenRouter boş yanıt ('+model+')';
+          }catch(err){lastError='OpenRouter: '+String(err&&err.message||err).slice(0,150);}
+        }
       }
       if(!content)throw new Error(lastError);
       let parsed;
       try{parsed=JSON.parse(content);}
       catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
       if(!parsed.analysis)throw new Error('AI yanıtında analiz alanı boş');
-      const recommendations=Array.isArray(parsed.recommendations)?parsed.recommendations.slice(0,8):[];
-      return {analysis:String(parsed.analysis),recommendations,portfolioNote:String(parsed.portfolio_note||''),model:usedModel};
+      return {analysis:String(parsed.analysis),recommendations:Array.isArray(parsed.recommendations)?parsed.recommendations.slice(0,8):[],portfolioNote:String(parsed.portfolio_note||''),model:usedModel,source:usedSource};
     },900000);
-    const recommendationText=(result.recommendations||[]).map((r,i)=>{
-      const fields=[
-        (i+1)+'. '+String(r.action||'BEKLE').toUpperCase()+' · '+String(r.asset||'Varlık belirtilmedi')+' ('+String(r.category||'Piyasa')+')',
-        'Vade: '+String(r.horizon||'Belirtilmedi')+' · Güven: '+(Number.isFinite(Number(r.confidence))?Math.max(0,Math.min(100,Number(r.confidence)))+'/100':'Belirtilmedi'),
-        'Giriş: '+String(r.entry||'Belirlenemiyor')+' · Hedef: '+String(r.target||'Belirlenemiyor')+' · Zarar-kes/geçersizlik: '+String(r.stop||'Belirlenemiyor'),
-        'Gerekçe: '+String(r.reason||'Belirtilmedi')+' · Risk: '+String(r.risk||'Belirtilmedi')
-      ];return fields.join('\n');
-    }).join('\n\n');
+    const recommendationText=(result.recommendations||[]).map((r,i)=>[
+      (i+1)+'. '+String(r.action||'BEKLE').toUpperCase()+' · '+String(r.asset||'Varlık belirtilmedi')+' ('+String(r.category||'Piyasa')+')',
+      'Vade: '+String(r.horizon||'Belirtilmedi')+' · Güven: '+(Number.isFinite(Number(r.confidence))?Math.max(0,Math.min(100,Number(r.confidence)))+'/100':'Belirtilmedi'),
+      'Giriş: '+String(r.entry||'Belirlenemiyor')+' · Hedef: '+String(r.target||'Belirlenemiyor')+' · Zarar-kes/geçersizlik: '+String(r.stop||'Belirlenemiyor'),
+      'Gerekçe: '+String(r.reason||'Belirtilmedi')+' · Risk: '+String(r.risk||'Belirtilmedi')
+    ].join('\n')).join('\n\n');
     const text=[result.analysis,recommendationText?'İŞLEM KARARLARI\n'+recommendationText:'',result.portfolioNote?'PORTFÖY NOTU\n'+result.portfolioNote:''].filter(Boolean).join('\n\n');
-    return {status:'ok',headline:'Üretken AI · çoklu varlık al/sat değerlendirmesi',text,source:'OpenRouter · ücretsiz model rotası',model:result.model,updatedAt:new Date().toISOString()};
-  } catch(e) {
+    return {status:'ok',headline:'Üretken AI · çoklu varlık al/sat değerlendirmesi',text,source:result.source,model:result.model,updatedAt:new Date().toISOString()};
+  }catch(e){
     console.warn('[ai] multi-asset analysis failed:',e&&e.message?String(e.message).slice(0,180):'unknown');
     return buildQuantFallback(market,'Üretken AI şu an yanıt veremedi: '+(e&&e.message?String(e.message).slice(0,140):'AI isteği başarısız'));
   }
