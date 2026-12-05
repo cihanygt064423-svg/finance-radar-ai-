@@ -197,10 +197,13 @@ async function allData() {
   ]);
   const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,8);
   const news=await mapLimit(rawNews,1,async n=>{
-    const [titleResult,summaryResult]=await Promise.allSettled([
-      translateToTurkish(n.title),
-      translateToTurkish(String(n.summary||'').slice(0,500))
-    ]);
+    let titleResult,summaryResult;
+    try { titleResult={status:'fulfilled',value:await translateToTurkish(n.title)}; }
+    catch(error) { titleResult={status:'rejected',reason:error}; }
+    try {
+      const summary=String(n.summary||'').trim().slice(0,500);
+      summaryResult=summary?{status:'fulfilled',value:await translateToTurkish(summary)}:{status:'fulfilled',value:''};
+    } catch(error) { summaryResult={status:'rejected',reason:error}; }
     const titleOk=titleResult.status==='fulfilled', summaryOk=summaryResult.status==='fulfilled';
     return {
       ...n,
