@@ -171,7 +171,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
       try{parsed=JSON.parse(String(content).trim());}
       catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
       return {analysis:String(parsed.analysis||''),translations:Array.isArray(parsed.translations)?parsed.translations:[]};
-    },1800000);
+    },3600000);
     return {status:'ok',headline:'AI piyasa değerlendirmesi',text:result.analysis,translations:result.translations,source:'OpenRouter · ücretsiz model',updatedAt:new Date().toISOString()};
   } catch(e) {
     console.warn('[ai] analysis/translation failed:',e&&e.message?String(e.message).slice(0,140):'unknown');
