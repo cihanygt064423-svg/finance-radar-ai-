@@ -40,14 +40,14 @@
 
     <section class="grid">
       <article class="card span-3"><div class="cardhead"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>USD / TRY</h3><span class="tag">Döviz</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>EUR / TRY</h3><span class="tag">Döviz</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>Gram Altın</h3><span class="tag">Değerli metal</span></div><div class="metric">—</div><div class="placeholder">Canlı veri bağlantısı bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>USD / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="usdtry">—</div><div class="placeholder" id="usdtry-meta">Veri bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>EUR / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="eurtry">—</div><div class="placeholder" id="eurtry-meta">Veri bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>Gram Altın</h3><span class="tag">Değerli metal</span></div><div class="metric" id="gramgold">—</div><div class="placeholder" id="gold-meta">Veri bekleniyor</div></article>
 
       <article class="card span-7">
         <div class="cardhead"><h3>Piyasa radarı</h3><span class="tag">Takip listesi</span></div>
         <div class="rows">
-          <div class="rowitem"><span>Bitcoin / Ethereum</span><b class="pending">Veri bekleniyor</b></div>
+          <div class="rowitem"><span>Bitcoin</span><b id="btc" class="pending">—</b></div><div class="rowitem"><span>Ethereum</span><b id="eth" class="pending">—</b></div>
           <div class="rowitem"><span>Ons altın / Gümüş</span><b class="pending">Veri bekleniyor</b></div>
           <div class="rowitem"><span>Brent petrol / Doğalgaz</span><b class="pending">Veri bekleniyor</b></div>
           <div class="rowitem"><span>S&P 500 / Nasdaq / DAX</span><b class="pending">Veri bekleniyor</b></div>
@@ -95,7 +95,20 @@
         </div>
       </article>
     </section>
-    <footer>Finance Radar AI · Bilgilendirme ve analiz platformu. Veriler bağlanana kadar fiyat alanları bilerek boş bırakılmıştır; yatırım tavsiyesi değildir.</footer>
+    <footer id="data-footer">Finance Radar AI · Kaynak ve veri zamanı her göstergenin altında belirtilir. Yatırım tavsiyesi değildir.</footer>
   </main>
+<script>
+async function loadMarket(){
+ const fmt=(v,d=2)=>new Intl.NumberFormat("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
+ const set=(id,value)=>{const e=document.getElementById(id);if(e)e.textContent=value;};
+ try{const r=await fetch("/api/market",{cache:"no-store"});if(!r.ok)throw new Error("api");const d=await r.json();
+ const show=(key,id,meta,decimals=2)=>{const x=d[key];if(x&&x.ok){set(id,fmt(x.value,decimals));set(meta,(x.date?"Veri tarihi: "+x.date+" · ":"")+x.source);}else{set(id,"—");set(meta,"Şu an veri alınamadı · "+(x?.source||"Kaynak"));}};
+ show("usdtry","usdtry","usdtry-meta");show("eurtry","eurtry","eurtry-meta");show("gramGold","gramgold","gold-meta");
+ for(const k of ["btc","eth"]){const x=d[k];set(k,x?.ok?fmt(x.value,2)+" USDT":"Veri alınamadı");}
+ set("data-footer","Son kontrol: "+new Date(d.updatedAt).toLocaleString("tr-TR")+" · Döviz/altın: günlük referans verisi · Kripto: Binance Spot · Yatırım tavsiyesi değildir.");
+ }catch(e){set("data-footer","Veri servisine şu an ulaşılamadı. Yenilemek için sayfayı tekrar aç.");}
+}
+loadMarket();setInterval(loadMarket,60000);
+</script>
 </body>
 </html>
