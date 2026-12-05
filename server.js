@@ -185,11 +185,11 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
       for(const model of models) {
         try {
           const candidate=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-            model,temperature:0.1,max_tokens:3000,
+            model,temperature:0.1,max_tokens:4500,
             provider:{sort:'throughput'},
             messages:[
               {role:'system',content:'Sen iki ayrı piyasa için hisse araştırma analistisin: Borsa İstanbul (BIST) ve ABD (NYSE/Nasdaq). Verileri asla birbirine karıştırma. Yalnızca sağlanan bistStocks ve usStocks verilerini kullan. Her piyasayı ayrı başlıkta değerlendir. Fiyat, günlük/5 günlük değişim, RSI14, SMA20/50, ATR14, 20 günlük tepe-dip ve hacim oranını dikkate al. Her hisse için AL, KADEMELİ AL, İZLE veya UZAK DUR sinyali seç; trend ve momentum desteklemiyorsa AL deme, RSI aşırı alımdaysa kovalamayı önermemelisin. Veri zayıfsa İZLE de. Önce BIST, sonra ABD için en fazla üç güçlü aday ve üç riskli hisseyi seç. Her hisse ayrı maddede: kod, karar, gerekçe, fiyat, yaklaşık destek/direnç ve ATR bazlı risk. Seviyeleri yalnızca verilen 20g tepe-dip ve ATR14 ile türet; veri yetersizse belirt. Günlükte çok yükselmiş hisseyi otomatik AL sayma; sert düşüşü de otomatik fırsat sayma. Çıktı sırası: BIST PİYASA GÖRÜNÜMÜ, BIST ALIM ADAYLARI, BIST UZAK DUR/İZLE, ABD PİYASA GÖRÜNÜMÜ, ABD ALIM ADAYLARI, ABD UZAK DUR/İZLE, RADARIN ÖZETİ. Kısa, net, maddeli Türkçe yaz. Kesin getiri vaadi veya kişiye özel portföy tavsiyesi verme. Risk ve zaman ufkunun önemli olduğunu belirt. Haberleri çevirme. Yalnızca geçerli JSON döndür: {"analysis":"satır sonları ve madde işaretleri içeren Türkçe metin","translations":[]}.'},
-              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:market.bistStocks||[],usStocks:market.usStocks||[],bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines:[],ruleBasedSummary:ruleBased})}
+              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:(market.bistStocks||[]).slice().sort((a,b)=>Math.abs(b.change1d||0)-Math.abs(a.change1d||0)).slice(0,15),usStocks:(market.usStocks||[]).slice().sort((a,b)=>Math.abs(b.change1d||0)-Math.abs(a.change1d||0)).slice(0,15),bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines:[],ruleBasedSummary:ruleBased})}
             ]
           },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
           const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
