@@ -155,11 +155,11 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
   if(!process.env.OPENROUTER_API_KEY) return {status:'needs_key',headline:'Gerçek AI analizi etkin değil',details:['Tek bir OpenRouter API anahtarı gerekiyor.','Bu anahtar eklendiğinde aynı ücretsiz model çağrısı haberleri Türkçeye çevirecek ve piyasa analizini üretecek.'],source:'OpenRouter · ücretsiz model yönlendiricisi',translations:[]};
   const compactMarket=Object.fromEntries(Object.entries(market).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time}:null]));
   const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
-  const headlines=news.slice(0,10).map((n,index)=>({index,title:n.title,summary:n.summary,source:n.source}));
+  const headlines=news.slice(0,12).map((n,index)=>({index,title:n.title,summary:n.summary,source:n.source}));
   try {
     const result=await cached('ai:market-analysis-and-translation',async()=>{
       const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-        model:'openrouter/free',temperature:0.2,max_tokens:1800,
+        model:'openrouter/free',temperature:0.1,max_tokens:2600,
         messages:[
           {role:'system',content:'Finansal piyasa analisti ve İngilizce-Türkçe haber çevirmeni olarak çalış. Yalnızca verilen verileri kullan. Her haberin başlığını ve özetini anlamı koruyarak doğal Türkçeye çevir. Ardından fiyat hareketleri, risk iştahı, döviz, emtia, oynaklık ve makro göstergeleri birlikte değerlendir. Veri olmayan konuda çıkarım yapma. Kesin tahmin, al-sat emri veya yatırım tavsiyesi verme. SADECE geçerli JSON döndür; Markdown kullanma. Şema: {"analysis":"Türkçe analiz metni","translations":[{"index":0,"title":"Türkçe başlık","summary":"Türkçe özet"}]}. Her haber için translations kaydı oluştur.'},
           {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
@@ -190,9 +190,12 @@ async function allData() {
   const [fxResults,newsResults,macroResults]=await Promise.all([
     Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
     Promise.allSettled([
-      cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
-      cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
-      cached('rss:google-tr',()=>rss('https://news.google.com/rss/search?q=borsa+OR+enflasyon+OR+faiz+OR+alt%C4%B1n+OR+petrol+OR+Fed&hl=tr&gl=TR&ceid=TR%3Atr','Google News · Türkçe'),300000)
+      cached('rss:bloomberght',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT · Türkçe'),300000),
+      cached('rss:trt-ekonomi',()=>rss('https://www.trthaber.com/ekonomi_articles.rss','TRT Haber Ekonomi · Türkçe'),300000),
+      cached('rss:bbc-turkce',()=>rss('https://feeds.bbci.co.uk/turkce/rss.xml','BBC Türkçe'),300000),
+      cached('rss:google-tr',()=>rss('https://news.google.com/rss/search?q=borsa+OR+enflasyon+OR+faiz+OR+alt%C4%B1n+OR+petrol+OR+Fed&hl=tr&gl=TR&ceid=TR%3Atr','Google News · Türkçe'),300000),
+      cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC · English'),300000),
+      cached('rss:bbc-business',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business · English'),300000)
     ]),
     Promise.allSettled([
       safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
@@ -201,8 +204,8 @@ async function allData() {
       safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT')
     ])
   ]);
-  const usdtry=fxResults[0],eurtry=fxResults[1],cnbc=newsResults[0],bbc=newsResults[1];
-  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[]),...(newsResults[2].status==='fulfilled'?newsResults[2].value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i).slice(0,10);
+  const usdtry=fxResults[0],eurtry=fxResults[1];
+  const rawNews=newsResults.flatMap(r=>r.status==='fulfilled'?r.value:[]).sort((a,b)=>new Date(b.published)-new Date(a.published)).filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i).slice(0,12);
   const news=rawNews.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
