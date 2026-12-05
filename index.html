@@ -191,7 +191,7 @@ async function loadEconomicCalendar(){
     row.append(title,meta);el.append(row);
    });
   };
-  render('calendar-tr',data.turkey);render('calendar-us',data.us);
+  const turkeyOnly=(data.turkey||[]).filter(ev=>!/(\\bfed\\b|federal reserve|fomc|powell|abd merkez bank|amerika merkez bank|united states|non.?farm|payroll|jobless claims|ism manufacturing|ism services|adp employment|jolts)/i.test(String(ev.name||'')+' '+String(ev.translatedName||''))&&ev.translationStatus!=='original');\n  render('calendar-tr',turkeyOnly);render('calendar-us',data.us);
  }catch(e){['calendar-tr','calendar-us'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Ekonomik takvim kaynağı şu anda yanıt vermiyor.';});}
 }
 
