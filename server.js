@@ -34,9 +34,20 @@ async function rss(url, source) {
   const items=[...xml.matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].slice(0,8).map(m=>{
     const b=m[1], field=n=>{const x=b.match(new RegExp('<'+n+'[^>]*>([\\s\\S]*?)<\\/'+n+'>','i'));return x?decode(x[1]):'';};
     const link=field('link') || ((b.match(/<link[^>]*href=["']([^"']+)/i)||[])[1]||'');
-    return {title:field('title'),link,published:field('pubDate'),source};
+    return {title:field('title'),summary:field('description'),link,published:field('pubDate'),source};
   }).filter(x=>x.title&&x.link);
   return items;
+}
+async function translateToTurkish(text) {
+  const clean=String(text||'').trim();
+  if(!clean) return '';
+  return cached('tr:'+clean,async()=>{
+    const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(clean.slice(0,1800));
+    const data=await fetchJson(url);
+    const translated=Array.isArray(data[0])?data[0].map(x=>x[0]||'').join(''):'';
+    if(!translated) throw new Error('Çeviri alınamadı');
+    return translated;
+  },86400000);
 }
 async function frankfurter(base, quote) {
   return cached('fx:'+base+':'+quote, async()=>{
@@ -63,13 +74,24 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await Promise.all(keys.map(k=>safeYahoo(symbols[k])));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
-  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([\n    safeFx('USD','TRY'),safeFx('EUR','TRY'),
+  const [usdtry,eurtry,cnbc,bbc,cpi,fed,unemp,yield10]=await Promise.allSettled([
+    safeFx('USD','TRY'),safeFx('EUR','TRY'),
     cached('rss:cnbc',()=>rss('https://www.cnbc.com/id/100003114/device/rss/rss.html','CNBC'),300000),
     cached('rss:bbc',()=>rss('https://feeds.bbci.co.uk/news/business/rss.xml','BBC Business'),300000),
     safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10')
   ]);
-  const news=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
-  market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};\n  market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};\n  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
+  const rawNews=[...(cnbc.status==='fulfilled'?cnbc.value:[]),...(bbc.status==='fulfilled'?bbc.value:[])].sort((a,b)=>new Date(b.published)-new Date(a.published)).slice(0,12);
+  const news=await Promise.all(rawNews.map(async n=>{
+    try {
+      const [translatedTitle,translatedSummary]=await Promise.all([translateToTurkish(n.title),translateToTurkish(n.summary)]);
+      return {...n,translatedTitle,translatedSummary,translationStatus:'ok'};
+    } catch(e) {
+      return {...n,translatedTitle:n.title,translatedSummary:n.summary,translationStatus:'unavailable'};
+    }
+  }));
+  market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
+  market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
+  const macro={cpi:cpi.status==='fulfilled'?cpi.value:{ok:false},fedFunds:fed.status==='fulfilled'?fed.value:{ok:false},unemployment:unemp.status==='fulfilled'?unemp.value:{ok:false},treasury10y:yield10.status==='fulfilled'?yield10.value:{ok:false}};
   return {updatedAt:new Date().toISOString(),market,news,macro,newsStatus:news.length?'ok':'unavailable'};
 }
 const server=http.createServer(async(req,res)=>{
