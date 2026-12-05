@@ -292,7 +292,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
   const dataQuality=buildDataQuality(market,macro);
   const compactMarket=Object.fromEntries(Object.entries(market).filter(([k])=>!['bistStocks','usStocks','assetSignals','stocks','bistMovers','usMovers'].includes(k)).map(([k,v])=>[k,v&&v.ok?{price:v.price,change:v.change,currency:v.currency,time:v.time,source:v.source}:null]));
   const compactMacro=Object.fromEntries(Object.entries(macro).map(([k,v])=>[k,v&&v.ok?{value:v.value,date:v.date,source:v.source}:null]));
-  const headlines=(news||[]).slice(0,4).map((n,index)=>({index,title:String(n.translatedTitle||n.title||'').slice(0,180),summary:String(n.translatedSummary||n.summary||'').slice(0,220),source:n.source,published:n.published}));
+  const headlines=(news||[]).slice(0,3).map((n,index)=>({index,title:String(n.translatedTitle||n.title||'').slice(0,180),summary:String(n.translatedSummary||n.summary||'').slice(0,220),source:n.source,published:n.published}));
   const rank=(rows,limit=20)=>{
     const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
     const score=x=>(x.price>x.sma20?2:0)+(x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50?2:0)+(x.rsi14>=50&&x.rsi14<=68?1:0)+(x.change5d>0?1:0)+(x.volumeRatio>=1?1:0);
@@ -300,21 +300,29 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
     const weak=[...usable].sort((a,b)=>score(a)-score(b)||(a.change5d||0)-(b.change5d||0)).slice(0,Math.floor(limit*.35));
     const seen=new Set();return [...strong,...weak].filter(x=>{if(seen.has(x.symbol))return false;seen.add(x.symbol);return true;}).slice(0,limit);
   };
-  const bistStocks=rank(market.bistStocks,6),usStocks=rank(market.usStocks,6);
-  const assetSignals=(market.assetSignals||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)).slice(0,10).map(x=>({name:x.name,category:x.category,symbol:x.symbol,price:x.price,currency:x.currency,time:x.time,source:x.source,change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,atr14:x.atr14,high20:x.high20,low20:x.low20,volumeRatio:x.volumeRatio}));
+  const bistStocks=rank(market.bistStocks,4),usStocks=rank(market.usStocks,4);
+  const assetSignals=(market.assetSignals||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)).slice(0,8).map(x=>({name:x.name,category:x.category,symbol:x.symbol,price:x.price,currency:x.currency,time:x.time,source:x.source,change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,atr14:x.atr14,high20:x.high20,low20:x.low20,volumeRatio:x.volumeRatio}));
   const systemPrompt='Sen Finance Radar AI için çalışan kıdemli, çok varlıklı piyasa araştırma analistisin. Kullanıcıya genel piyasa özeti değil, açık ve gerekçeli işlem kararı üret. BIST, ABD hisseleri, döviz, altın/gümüş, petrol ve kriptoyu ayrı varlık sınıfları olarak değerlendir. SADECE verilen verileri kullan; eksik veriyi, güncelliği veya kaynağı belirsiz seviyeyi uydurma. Her fiyat ve göstergenin time/date ve source alanını kontrol et; eski veya zaman damgası olmayan veriyi güncelmiş gibi anlatma. Tarihi farklı kaynakları aynı günün verisiymiş gibi birleştirme. Veride olmayan VIX, DXY, tahvil faizi, fiyat veya yüzdeyi asla üretme. Güncellik kontrolü belirsizse işlem kararı BEKLE olsun. Veri zamanı eskiyse bunu açıkça söyle. Her varlık için eylem seçenekleri: AL, KADEMELİ AL, SAT, BEKLE, UZAK DUR. SAT mevcut uzun pozisyonu azalt/çık anlamındadır; açığa satış veya kaldıraç önerme. Dövizde AL/SAT hangi para biriminin alınıp satıldığını açık yaz (ör. USD/TRY AL = TL karşılığında USD almak). Altında ons altın ile yaklaşık gram altın TL verisini birbirinden ayır; yerel makas/prim dahil değilse belirt. Her piyasayı ayrı değerlendir. Teknikte fiyatın SMA20/SMA50 konumu, RSI14, 5g momentum, ATR14, 20g tepe/dip ve hacim teyidini kullan. Makroda enflasyon, faiz, istihdam, büyüme ve tahvil eğrisini; haberlerde yalnızca verilen başlık/özetleri dikkate al. Bir günlük hareketi tek başına AL/SAT nedeni yapma. Çok yükselmiş varlığı kovalamayı önerme; düşmüş varlığı otomatik ucuz sayma. Açıkça karar ver: koşullar yeterliyse AL veya KADEMELİ AL de; değilse BEKLE/UZAK DUR de. Her öneride 1-4 hafta veya 1-3 ay vade, güven düzeyi (0-100), giriş bölgesi, hedef bölgesi, zarar-kes/geçersizlik seviyesi ve ana gerekçe ver. Bu seviyeler veriden hesaplanamıyorsa “belirlenemiyor” yaz, rakam uydurma. En fazla 8 öneri üret; BIST/ABD/döviz-altın-emtiayı dengeli kapsa. Önce en güçlü fırsatları, sonra SAT/UZAK DUR kararlarını sırala. Kişinin portföyünü ve risk profilini bilmediğini unutma; kesin kazanç vaadi verme. Yalnızca geçerli JSON döndür: {"analysis":"Türkçe, net piyasa görünümü ve bugün ne yapılmalı özeti","recommendations":[{"asset":"varlık adı/kodu","category":"BIST|ABD|Döviz|Altın|Emtia|Kripto","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı kısa gerekçe","risk":"ana risk"}],"portfolio_note":"portföy bilinmediği için pozisyon büyüklüğü konusunda kısa uyarı"}.';
-  const userPayload={asOf:new Date().toISOString(),dataQuality,market:compactMarket,macro:compactMacro,assetSignals,bistStocks,usStocks,bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines,ruleBasedSummary:ruleBased};
+  const compactMovers=m=>({coverage:m&&m.coverage,total:m&&m.total,gainers:(m&&m.gainers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d})),losers:(m&&m.losers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d}))});
+  const userPayload={asOf:new Date().toISOString(),dataQuality,market:compactMarket,macro:compactMacro,assetSignals,bistStocks,usStocks,bistMovers:compactMovers(market.bistMovers),usMovers:compactMovers(market.usMovers),headlines,ruleBasedSummary:{headline:ruleBased&&ruleBased.headline,details:(ruleBased&&ruleBased.details||[]).slice(0,3)}};
   try {
     const result=await cached('ai:multi-asset-decision-analysis',async()=>{
       let content='',usedModel='',usedSource='',lastError='AI sağlayıcısı içerik döndürmedi';
       if(process.env.GEMINI_API_KEY){
         try{
-          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',{
+          const startedAt=Date.now();
+          const requestBody={
             systemInstruction:{parts:[{text:systemPrompt}]},
             contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:1800,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
-          },{'x-goog-api-key':process.env.GEMINI_API_KEY},60000);
-          content=(response.candidates&&response.candidates[0]&&response.candidates[0].content&&response.candidates[0].content.parts||[]).map(x=>x.text||'').join('').trim();
+            generationConfig:{maxOutputTokens:1400,responseMimeType:'application/json',thinkingConfig:{thinkingLevel:'LOW'}}
+          };
+          const payloadBytes=Buffer.byteLength(JSON.stringify(requestBody));
+          console.log('[ai] Gemini request started: '+payloadBytes+' bytes');
+          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},45000);
+          const candidate=response.candidates&&response.candidates[0];
+          if(candidate&&candidate.finishReason&&candidate.finishReason!=='STOP') throw new Error('Gemini yanıtı tamamlanmadı: '+candidate.finishReason);
+          content=(candidate&&candidate.content&&candidate.content.parts||[]).map(x=>x.text||'').join('').trim();
+          console.log('[ai] Gemini response received in '+(Date.now()-startedAt)+'ms; finishReason='+(candidate&&candidate.finishReason||'unknown'));
           if(content){usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
           else lastError='Gemini boş yanıt döndürdü';
         }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] Gemini request failed:',String(err&&err.message||err).slice(0,220));}
