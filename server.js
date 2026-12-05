@@ -188,8 +188,8 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
             model,temperature:0.1,max_tokens:3000,
             provider:{sort:'throughput'},
             messages:[
-              {role:'system',content:'Sen Borsa İstanbul odaklı aktif piyasa araştırma analistisin. Kullanıcı genel endeks özeti değil, HİSSE BAZLI karar listesi istiyor. Yalnızca sağlanan hisse verilerini kullan; fiyat, RSI14, SMA20/50, ATR14, 20 günlük tepe-dip ve hacim oranını dikkate al. Her hisse için net etiket seç: AL, KADEMELİ AL, İZLE veya UZAK DUR. AL sinyalini yalnızca eğilim ve momentum destekliyorsa ver; RSI aşırı alım bölgesindeyse yeni alım önermemelisin. Düşüş trendindeki hisseyi sırf ucuz diye AL deme. Veri zayıfsa İZLE de. En fazla 8 hisse seç; en güçlü 3 adayı ve uzak durulacak 3 hisseyi öne çıkar. Her hisse ayrı maddede: kod, karar, gerekçe, fiyat, yaklaşık destek/direnç ve ATR bazlı risk seviyesi. Teknik seviye hesaplamak için yalnızca sağlanan 20g tepe-dip ve ATR14 değerlerini kullan; veri yoksa hesaplanamadı yaz. Kesin hedef fiyat veya kazanç vaadi verme. Çıktı biçimi: PİYASA DURUMU başlığı altında en fazla 2 madde; ardından ALIM İÇİN ÖNE ÇIKANLAR, İZLEME LİSTESİ ve UZAK DUR başlıkları. Endeksleri hisse gibi sunma. Kişiye özel portföy tavsiyesi verme. Haberleri çevirme. Kısa ve okunaklı Türkçe maddeler kullan, paragraf yazma. Yalnızca geçerli JSON döndür: {"analysis":"satır sonları ve madde işaretleri içeren Türkçe metin","translations":[]}.'},
-              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:market.stocks||[],headlines:[],ruleBasedSummary:ruleBased})}
+              {role:'system',content:'Sen iki ayrı piyasa için hisse araştırma analistisin: Borsa İstanbul (BIST) ve ABD (NYSE/Nasdaq). Verileri asla birbirine karıştırma. Yalnızca sağlanan bistStocks ve usStocks verilerini kullan. Her piyasayı ayrı başlıkta değerlendir. Fiyat, günlük/5 günlük değişim, RSI14, SMA20/50, ATR14, 20 günlük tepe-dip ve hacim oranını dikkate al. Her hisse için AL, KADEMELİ AL, İZLE veya UZAK DUR sinyali seç; trend ve momentum desteklemiyorsa AL deme, RSI aşırı alımdaysa kovalamayı önermemelisin. Veri zayıfsa İZLE de. Önce BIST, sonra ABD için en fazla üç güçlü aday ve üç riskli hisseyi seç. Her hisse ayrı maddede: kod, karar, gerekçe, fiyat, yaklaşık destek/direnç ve ATR bazlı risk. Seviyeleri yalnızca verilen 20g tepe-dip ve ATR14 ile türet; veri yetersizse belirt. Günlükte çok yükselmiş hisseyi otomatik AL sayma; sert düşüşü de otomatik fırsat sayma. Çıktı sırası: BIST PİYASA GÖRÜNÜMÜ, BIST ALIM ADAYLARI, BIST UZAK DUR/İZLE, ABD PİYASA GÖRÜNÜMÜ, ABD ALIM ADAYLARI, ABD UZAK DUR/İZLE, RADARIN ÖZETİ. Kısa, net, maddeli Türkçe yaz. Kesin getiri vaadi veya kişiye özel portföy tavsiyesi verme. Risk ve zaman ufkunun önemli olduğunu belirt. Haberleri çevirme. Yalnızca geçerli JSON döndür: {"analysis":"satır sonları ve madde işaretleri içeren Türkçe metin","translations":[]}.'},
+              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:market.bistStocks||[],usStocks:market.usStocks||[],bistMovers:market.bistMovers||{},usMovers:market.usMovers||{},headlines:[],ruleBasedSummary:ruleBased})}
             ]
           },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
           const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
@@ -222,10 +222,13 @@ async function allData() {
   const vals=await mapLimit(keys,6,k=>safeYahoo(symbols[k]));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
 
-  const stockSymbols=['THYAO.IS','ASELS.IS','BIMAS.IS','KCHOL.IS','AKBNK.IS','GARAN.IS','ISCTR.IS','YKBNK.IS','EREGL.IS','TUPRS.IS','FROTO.IS','TOASO.IS','SISE.IS','SAHOL.IS','TCELL.IS','TTKOM.IS','PGSUS.IS','SASA.IS','HEKTS.IS','ASTOR.IS','ENKAI.IS','MGROS.IS','ULKER.IS','PETKM.IS','KOZAL.IS','GUBRF.IS','OYAKC.IS','ALARK.IS','DOAS.IS','CCOLA.IS'];
-  const stockResults=await mapLimit(stockSymbols,6,safeYahooStock);
-
-  market.stocks=stockResults.filter(x=>x&&x.ok);
+  const bistSymbols=['THYAO.IS','ASELS.IS','BIMAS.IS','KCHOL.IS','AKBNK.IS','GARAN.IS','ISCTR.IS','YKBNK.IS','EREGL.IS','TUPRS.IS','FROTO.IS','TOASO.IS','SISE.IS','SAHOL.IS','TCELL.IS','TTKOM.IS','PGSUS.IS','SASA.IS','HEKTS.IS','ASTOR.IS','ENKAI.IS','MGROS.IS','ULKER.IS','PETKM.IS','KOZAL.IS','GUBRF.IS','OYAKC.IS','ALARK.IS','DOAS.IS','CCOLA.IS'];
+  const usSymbols=['AAPL','MSFT','NVDA','AMZN','GOOGL','META','TSLA','AVGO','BRK-B','JPM','LLY','WMT','XOM','V','MA','COST','NFLX','ORCL','AMD','CRM','PLTR','BAC','CVX','KO','DIS','INTC','QCOM','UBER','GE','CAT'];
+  const [bistResults,usResults]=await Promise.all([mapLimit(bistSymbols,6,safeYahooStock),mapLimit(usSymbols,6,safeYahooStock)]);
+  const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
+  market.bistStocks=bistResults.filter(x=>x&&x.ok); market.usStocks=usResults.filter(x=>x&&x.ok); market.stocks=market.bistStocks;
+  market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
+  market.usMovers={gainers:rankMovers(usResults).slice(0,10),losers:rankMovers(usResults).slice(-10).reverse(),coverage:market.usStocks.length,total:usSymbols.length};
   const [fxResults,newsResults,macroResults]=await Promise.all([
     Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
     Promise.allSettled([
