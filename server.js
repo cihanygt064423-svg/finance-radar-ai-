@@ -36,6 +36,25 @@ async function yahoo(symbol) {
   }, 60_000);
 }
 async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
+
+async function yahooStock(symbol) {
+  return cached('stock:'+symbol,async()=>{
+    const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=3mo&interval=1d';
+    const j=await fetchJson(url),r=j.chart&&j.chart.result&&j.chart.result[0];
+    if(!r) throw new Error('Hisse verisi yok');
+    const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[];
+    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l));
+    if(rows.length<22) throw new Error('Teknik analiz için yetersiz geçmiş');
+    const cs=rows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
+    const diffs=cs.slice(1).map((v,i)=>v-cs[i]),tail=diffs.slice(-14),gain=tail.reduce((a,v)=>a+Math.max(v,0),0)/14,loss=tail.reduce((a,v)=>a+Math.max(-v,0),0)/14;
+    const rsi=loss===0?100:100-100/(1+gain/loss);
+    const trs=rows.slice(-14).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-rows.slice(-15)[i].c),Math.abs(x.l-rows.slice(-15)[i].c)));
+    const atr=trs.reduce((a,b)=>a+b,0)/trs.length,vs=rows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=rows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:r.meta.regularMarketTime?new Date(r.meta.regularMarketTime*1000).toISOString():null};
+  },300000);
+}
+async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
+
 function decode(s='') { return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&nbsp;/gi,' ').replace(/&apos;/gi,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
 async function rss(url, source) {
   const xml=await fetchText(url);
@@ -169,8 +188,8 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
             model,temperature:0.1,max_tokens:3000,
             provider:{sort:'throughput'},
             messages:[
-              {role:'system',content:'Finansal piyasa analisti olarak yalnızca verilen verileri kullan. Piyasa fiyatlarını, risk iştahını, döviz, emtia ve makro göstergeleri birlikte değerlendir. Veri olmayan konuda çıkarım yapma. Kesin tahmin, al-sat emri veya yatırım tavsiyesi verme. Haber başlıkları ve özetleri zaten Türkçe; bunları değiştirmeden koru. SADECE geçerli JSON döndür; Markdown kullanma. Şema: {"analysis":"Türkçe, somut ve veriye dayalı piyasa analizi","translations":[]}. Analiz en az 5-8 cümle olsun.'},
-              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,headlines,ruleBasedSummary:ruleBased})}
+              {role:'system',content:'Sen Borsa İstanbul odaklı aktif piyasa araştırma analistisin. Kullanıcı genel endeks özeti değil, HİSSE BAZLI karar listesi istiyor. Yalnızca sağlanan hisse verilerini kullan; fiyat, RSI14, SMA20/50, ATR14, 20 günlük tepe-dip ve hacim oranını dikkate al. Her hisse için net etiket seç: AL, KADEMELİ AL, İZLE veya UZAK DUR. AL sinyalini yalnızca eğilim ve momentum destekliyorsa ver; RSI aşırı alım bölgesindeyse yeni alım önermemelisin. Düşüş trendindeki hisseyi sırf ucuz diye AL deme. Veri zayıfsa İZLE de. En fazla 8 hisse seç; en güçlü 3 adayı ve uzak durulacak 3 hisseyi öne çıkar. Her hisse ayrı maddede: kod, karar, gerekçe, fiyat, yaklaşık destek/direnç ve ATR bazlı risk seviyesi. Teknik seviye hesaplamak için yalnızca sağlanan 20g tepe-dip ve ATR14 değerlerini kullan; veri yoksa hesaplanamadı yaz. Kesin hedef fiyat veya kazanç vaadi verme. Çıktı biçimi: 'PİYASA DURUMU' altında en fazla 2 madde; ardından 'ALIM İÇİN ÖNE ÇIKANLAR', 'İZLEME LİSTESİ', 'UZAK DUR' başlıkları. Endeksleri hisse gibi sunma. Kişiye özel portföy tavsiyesi verme. Haberleri çevirme. Kısa ve okunaklı Türkçe maddeler kullan, paragraf yazma. Yalnızca geçerli JSON döndür: {"analysis":"satır sonları ve madde işaretleri içeren Türkçe metin","translations":[]}.'},
+              {role:'user',content:JSON.stringify({market:compactMarket,macro:compactMacro,bistStocks:market.stocks||[],headlines:[],ruleBasedSummary:ruleBased})}
             ]
           },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
           const message=candidate&&candidate.choices&&candidate.choices[0]&&candidate.choices[0].message;
@@ -202,6 +221,11 @@ async function allData() {
   const keys=Object.keys(symbols);
   const vals=await mapLimit(keys,6,k=>safeYahoo(symbols[k]));
   const market={}; keys.forEach((k,i)=>market[k]=vals[i]);
+
+  const stockSymbols=['THYAO.IS','ASELS.IS','BIMAS.IS','KCHOL.IS','AKBNK.IS','GARAN.IS','ISCTR.IS','YKBNK.IS','EREGL.IS','TUPRS.IS','FROTO.IS','TOASO.IS','SISE.IS','SAHOL.IS','TCELL.IS','TTKOM.IS','PGSUS.IS','SASA.IS','HEKTS.IS','ASTOR.IS','ENKAI.IS','MGROS.IS','ULKER.IS','PETKM.IS','KOZAL.IS','GUBRF.IS','OYAKC.IS','ALARK.IS','DOAS.IS','CCOLA.IS'];
+  const stockResults=await mapLimit(stockSymbols,6,safeYahooStock);
+
+  market.stocks=stockResults.filter(x=>x&&x.ok);
   const [fxResults,newsResults,macroResults]=await Promise.all([
     Promise.allSettled([safeFx('USD','TRY'),safeFx('EUR','TRY')]),
     Promise.allSettled([
