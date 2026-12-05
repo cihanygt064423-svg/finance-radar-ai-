@@ -42,13 +42,13 @@
       <article class="card span-3"><div class="cardhead"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div class="metric" id="bist100">—</div><div class="placeholder" id="bist100-meta">Kaynak bekleniyor</div></article>
       <article class="card span-3"><div class="cardhead"><h3>USD / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="usdtry">—</div><div class="placeholder" id="usdtry-meta">Veri bekleniyor</div></article>
       <article class="card span-3"><div class="cardhead"><h3>EUR / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="eurtry">—</div><div class="placeholder" id="eurtry-meta">Veri bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>Gram Altın</h3><span class="tag">Değerli metal</span></div><div class="metric" id="gramgold">—</div><div class="placeholder" id="gold-meta">Veri bekleniyor</div></article>
+      <article class="card span-3"><div class="cardhead"><h3>Gram altın (yaklaşık)</h3><span class="tag">Değerli metal</span></div><div class="metric" id="gramgold">—</div><div class="placeholder" id="gold-meta">Veri bekleniyor</div></article>
 
       <article class="card span-7">
         <div class="cardhead"><h3>Piyasa radarı</h3><span class="tag">Takip listesi</span></div>
         <div class="rows">
           <div class="rowitem"><span>Bitcoin</span><b id="btc" class="pending">—</b></div><div class="rowitem"><span>Ethereum</span><b id="eth" class="pending">—</b></div>
-          <div class="rowitem"><span>Ons altın</span><b id="gold-oz" class="pending">—</b></div>
+          <div class="rowitem"><span>Ons altın vadeli (COMEX)</span><b id="gold-oz" class="pending">—</b></div>
           <div class="rowitem"><span>Brent petrol</span><b id="brent" class="pending">—</b></div>
           <div class="rowitem"><span>S&P 500</span><b id="sp500" class="pending">—</b></div><div class="rowitem"><span>Nasdaq</span><b id="nasdaq" class="pending">—</b></div><div class="rowitem"><span>DAX</span><b id="dax" class="pending">—</b></div>
           <div class="rowitem"><span>EUR/USD</span><b id="eurusd" class="pending">—</b></div><div class="rowitem"><span>DXY</span><b id="dxy" class="pending">—</b></div>
@@ -57,7 +57,7 @@
       </article>
 
       <article class="card span-5">
-        <div class="cardhead"><h3>Haber akışı</h3><span class="tag">Doğrulanmış kaynaklar</span></div>
+        <div class="cardhead"><h3>Haber akışı</h3><span class="tag">CNBC · BBC</span></div>
         <div id="news-list" class="rows"><div class="notice">Haber akışı yükleniyor.</div></div>
         <div class="placeholder">Amaç: önemli gelişmeleri özetlemek, piyasa etkisini ayırmak ve kaynak bağlantısını sunmak.</div>
       </article>
@@ -66,13 +66,13 @@
         <div class="cardhead"><h3>Makroekonomik takip</h3><span class="tag">Türkiye + Dünya</span></div>
         <div class="modules">
           <div class="module"><b>ABD TÜFE yıllık enflasyonu</b><small id="macro-cpi">Yükleniyor</small></div>
-          <div class="module"><b>Fed politika faizi</b><small id="macro-fed">Yükleniyor</small></div>
+          <div class="module"><b>ABD efektif federal fonlama faizi</b><small id="macro-fed">Yükleniyor</small></div>
           <div class="module"><b>ABD işsizlik</b><small id="macro-unemp">Yükleniyor</small></div>
-          <div class="module"><b>ABD 10 yıllık tahvil</b><small id="macro-yield">Yükleniyor</small></div>
+          <div class="module"><b>ABD 10 yıllık Hazine tahvil getirisi</b><small id="macro-yield">Yükleniyor</small></div>
           <div class="module"><b>Euro Bölgesi enflasyonu</b><small id="macro-euro-cpi">Yükleniyor</small></div>
           <div class="module"><b>ECB mevduat faizi</b><small id="macro-ecb-rate">Yükleniyor</small></div>
           <div class="module"><b>Türkiye TÜFE yıllık enflasyon</b><small id="macro-tr-cpi">EVDS API anahtarı bekleniyor</small></div>
-          <div class="module"><b>TCMB ağırlıklı fonlama maliyeti</b><small id="macro-tr-funding">EVDS API anahtarı bekleniyor</small></div>
+          <div class="module"><b>TCMB AOFM (politika faizi değildir)</b><small id="macro-tr-funding">EVDS API anahtarı bekleniyor</small></div>
           <div class="module"><b>Büyüme</b><small>GSYH · PMI · istihdam</small></div>
           <div class="module"><b>Tahvil piyasası</b><small>Getiriler · risk primi</small></div>
           <div class="module"><b>Takvim</b><small>Yaklaşan veri ve kararlar</small></div>
@@ -86,14 +86,14 @@
         <div id="analysis-method" class="placeholder">Bu bölüm gerçek üretken AI değildir; fiyat hareketlerine dayalı şeffaf bir özettir. Yatırım tavsiyesi değildir.</div>
       </article>
       <article class="card span-12">
-        <div class="cardhead"><h3>Geliştirme yol haritası</h3><span class="tag">Aşama 1 / Arayüz</span></div>
+        <div class="cardhead"><h3>Geliştirme yol haritası</h3><span class="tag">Aşama 2 / Veri altyapısı</span></div>
         <div class="modules">
-          <div class="module"><b>01 · Arayüz</b><small>Mobil uyumlu ana panel</small></div>
-          <div class="module"><b>02 · Veri altyapısı</b><small>Güvenilir fiyat ve haber kaynakları</small></div>
-          <div class="module"><b>03 · AI analiz</b><small>Özet, karşılaştırma ve senaryo</small></div>
+          <div class="module"><b>01 · Arayüz</b><small>Tamamlandı · Mobil uyumlu ana panel</small></div>
+          <div class="module"><b>02 · Veri altyapısı</b><small>Fiyat, haber ve makro bağlantıları doğrulanıyor</small></div>
+          <div class="module"><b>03 · AI analiz</b><small>Gerçek model için sağlayıcı anahtarı ve onay gerekli</small></div>
           <div class="module"><b>04 · Kişisel radar</b><small>İzleme listeleri ve alarmlar</small></div>
           <div class="module"><b>05 · Bildirimler</b><small>Telegram entegrasyonu</small></div>
-          <div class="module"><b>06 · Güvenlik</b><small>API anahtarları sunucu tarafında</small></div>
+          <div class="module"><b>06 · Güvenlik</b><small>API anahtarları sunucu ortamında tutulur</small></div>
         </div>
       </article>
     </section>
