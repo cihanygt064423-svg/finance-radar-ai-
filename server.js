@@ -164,7 +164,7 @@ async function safeTurkeyCpi() {
       const tableMatch=html.slice(start).match(/<table\b[\s\S]*?<\/table>/i);
       if(!tableMatch) throw new Error('TCMB TÜFE tablosu okunamadı');
       const rows=[...tableMatch[0].matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
-      for(const row of rows) {
+      for(const row of rows.reverse()) {
         const cells=[...row[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decode(x[1]));
         if(cells.length<2 || !/^\d{2}-\d{4}$/.test(cells[0])) continue;
         const value=Number(cells[1].replace(',','.'));
