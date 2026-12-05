@@ -260,7 +260,7 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
             generationConfig:{temperature:0.15,maxOutputTokens:6000,responseMimeType:'application/json'}
           },{'x-goog-api-key':process.env.GEMINI_API_KEY});
           content=(response.candidates&&response.candidates[0]&&response.candidates[0].content&&response.candidates[0].content.parts||[]).map(x=>x.text||'').join('').trim();
-          if(content){usedModel:'gemini-3.8-flash';usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
+          if(content){usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
           else lastError='Gemini boş yanıt döndürdü';
         }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);}
       }
