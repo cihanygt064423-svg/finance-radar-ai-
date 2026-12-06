@@ -296,9 +296,9 @@ function buildDataQuality(market,macro) {
   const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,120)}));
   const stale=[...checks.filter(x=>!x.fresh),...stockTimes.filter(x=>!x.fresh)];
   const macroChecks=[];
-  for(const [key,label,maxHours] of [['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000],['turkeyGdp','Türkiye GSYH',24000],['turkeyUnemployment','Türkiye işsizlik',24000],['turkeyCurrentAccount','Türkiye cari denge',24000]]) {
+  for(const [key,label,maxHours] of [['turkeyInflation','Türkiye TÜFE',2400],['turkeyGdp','Türkiye GSYH',4800],['turkeyUnemployment','Türkiye işsizlik',2400],['turkeyIndustrialProduction','Türkiye sanayi üretimi',2400],['turkeyCurrentAccount','Türkiye cari denge',2400],['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000]]) {
     const x=macro[key]; if(x&&x.ok&&x.date) {
-      const date=/^\d{4}-\d{2}$/.test(x.date)?x.date+'-15':/^\d{4}$/.test(x.date)?x.date+'-07-01':x.date;
+      const date=/^\d{4}-\d{2}$/.test(x.date)?x.date+'-15':/^\d{4}-Q[1-4]$/.test(x.date)?x.date.slice(0,4)+'-'+String((Number(x.date.slice(-1))-1)*3+2).padStart(2,'0')+'-15':/^\d{4}$/.test(x.date)?x.date+'-07-01':x.date;
       const age=ageHours(date+'T12:00:00Z');
       macroChecks.push({label,date:x.date,source:x.source,ageDays:Number.isFinite(age)?Math.max(0,Math.round(age/24)):null,fresh:age>=-24&&age<=maxHours});
     }
