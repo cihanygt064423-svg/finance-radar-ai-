@@ -209,9 +209,9 @@ async function evdsSeries(code, formula=0) {
     const field=code.replace(/\./g,'_');
     const row=[...rows].reverse().find(x=>x[field]!==null&&x[field]!==undefined&&String(x[field]).trim()!=='');
     if(!row) throw new Error('EVDS serisi boş');
-    const value=Number(String(row[field]).replace(',','.'));
+    const value=Number(String(row[field]).replace(/\\./g,'').replace(',','.'));
     if(!Number.isFinite(value)) throw new Error('EVDS sayısal değer okunamadı');
-    return {ok:true,value,date:row.Tarih||row.TARIH||'',frequency:'monthly',source:'TCMB EVDS · '+code,retrievedAt:new Date().toISOString()};
+    const rawDate=String(row.Tarih||row.TARIH||'');const dateMatch=rawDate.match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);const date=dateMatch?dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]:rawDate;\n    return {ok:true,value,date,frequency:'monthly',source:'TCMB EVDS · '+code,retrievedAt:new Date().toISOString()};
   },3600000);
 }
 async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
@@ -248,6 +248,10 @@ async function safeTurkeyCpi(){try{const live=await safeEvds('TP.TUKFIY2025.GENE
 async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){console.warn('[macro] TÜİK GDP failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:3.0,date:'2026-Q3',frequency:'quarterly',source:'TÜİK · 2026 III. çeyrek son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
 async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){console.warn('[macro] TÜİK unemployment failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:8.3,date:'2026-10',frequency:'monthly',source:'TÜİK · Ekim 2026 son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
 async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK industry failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:2.6,date:'2026-09',frequency:'monthly',source:'TÜİK · Eylül 2026 son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
+async function safeTurkeyReserves(){const x=await safeEvds('TP.AB.B4',0);if(x.ok){x.frequency='monthly';x.source='TCMB EVDS · Resmî rezerv varlıkları (milyon USD)';}return x;}
+async function safeTurkeyHousing(){const x=await safeEvds('TP.KFE.TR',0);if(x.ok){x.frequency='monthly';x.source='TCMB EVDS · Konut Fiyat Endeksi (2025=100)';}return x;}
+async function safeTurkeyDepositRate(){const x=await safeEvds('TP.TRY.MT02',0);if(x.ok){x.frequency='monthly';x.source='TCMB EVDS · TL mevduat faizi (3 aya kadar vadeli, %)';}return x;}
+async function safeTurkeyTlref(){const x=await safeEvds('TP.BISTTLREF.ORAN',0);if(x.ok){x.frequency='daily';x.source='Borsa İstanbul / TCMB EVDS · TLREF gecelik referans faizi (%)';}return x;}
 async function safeTurkeyCurrentAccount(){
   try {
     return await cached('tcmb:current-account-home',async()=>{
@@ -315,7 +319,7 @@ function buildDataQuality(market,macro) {
   const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,120)}));
   const stale=[...checks.filter(x=>!x.fresh),...stockTimes.filter(x=>!x.fresh)];
   const macroChecks=[];
-  for(const [key,label,maxHours] of [['turkeyInflation','Türkiye TÜFE',2400],['turkeyGdp','Türkiye GSYH',4800],['turkeyUnemployment','Türkiye işsizlik',2400],['turkeyIndustrialProduction','Türkiye sanayi üretimi',2400],['turkeyCurrentAccount','Türkiye cari denge',2400],['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000]]) {
+  for(const [key,label,maxHours] of [['turkeyInflation','Türkiye TÜFE',2400],['turkeyGdp','Türkiye GSYH',4800],['turkeyUnemployment','Türkiye işsizlik',2400],['turkeyIndustrialProduction','Türkiye sanayi üretimi',2400],['turkeyCurrentAccount','Türkiye cari denge',2400],['turkeyReserves','Türkiye resmî rezerv varlıkları',2400],['turkeyHousing','Türkiye konut fiyat endeksi',2400],['turkeyDepositRate','Türkiye TL mevduat faizi',2400],['turkeyTlref','Türkiye TLREF',240],['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000]]) {
     const x=macro[key]; if(x&&x.ok&&x.date) {
       const date=/^\d{4}-\d{2}$/.test(x.date)?x.date+'-15':/^\d{4}-Q[1-4]$/.test(x.date)?x.date.slice(0,4)+'-'+String((Number(x.date.slice(-1))-1)*3+2).padStart(2,'0')+'-15':/^\d{4}$/.test(x.date)?x.date+'-07-01':x.date;
       const age=ageHours(date+'T12:00:00Z');
@@ -517,7 +521,7 @@ async function allData() {
       safeUsCpi(),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
       safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
       safeTurkeyCpi(),safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS'),safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT'),
-      safeTurkeyGdp(),safeTurkeyUnemployment(),safeTurkeyCurrentAccount(),safeTurkeyIndustrialProduction()
+      safeTurkeyGdp(),safeTurkeyUnemployment(),safeTurkeyCurrentAccount(),safeTurkeyIndustrialProduction(),safeTurkeyReserves(),safeTurkeyHousing(),safeTurkeyDepositRate(),safeTurkeyTlref()
     ])
   ]);
   const usdtry=fxResults[0],eurtry=fxResults[1];
@@ -534,7 +538,7 @@ async function allData() {
     market.assetSignals.push({ok:true,key:'gramgold',symbol:'XAU/TRY',name:'Gram altın (yaklaşık TL)',category:'Altın',price:goldSignal.price*fxSignal.price/31.1034768,currency:'TRY',change1d:Number.isFinite(goldSignal.change1d)&&Number.isFinite(fxSignal.change1d)?((1+goldSignal.change1d/100)*(1+fxSignal.change1d/100)-1)*100:null,change5d:Number.isFinite(goldSignal.change5d)&&Number.isFinite(fxSignal.change5d)?((1+goldSignal.change5d/100)*(1+fxSignal.change5d/100)-1)*100:null,rsi14:goldSignal.rsi14,sma20:goldSignal.sma20,sma50:goldSignal.sma50,atr14:goldSignal.atr14,high20:goldSignal.high20,low20:goldSignal.low20,volumeRatio:goldSignal.volumeRatio,source:'Ons altın × USD/TRY / 31,1034768; yerel makas/prim hariç'});
   }
   const mr=macroResults;
-  const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false},turkeyIndustrialProduction:mr[18].status==='fulfilled'?mr[18].value:{ok:false}};
+  const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false},turkeyIndustrialProduction:mr[18].status==='fulfilled'?mr[18].value:{ok:false},turkeyReserves:mr[19].status==='fulfilled'?mr[19].value:{ok:false},turkeyHousing:mr[20].status==='fulfilled'?mr[20].value:{ok:false},turkeyDepositRate:mr[21].status==='fulfilled'?mr[21].value:{ok:false},turkeyTlref:mr[22].status==='fulfilled'?mr[22].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   mapLimit(news,3,translateNewsItem).then(async translatedNews=>{
