@@ -119,7 +119,7 @@ function renderSimulation(m,reset=false){
  document.getElementById('sim-return').className=pnl>=0?'sim-positive':'sim-negative';
  const date=new Date(state.startedAt).toLocaleString('tr-TR');
  put('sim-status','Başlangıç: '+date+' · '+state.positions.length+' hisse · Nakit: '+money(state.cash)+(hasMissing?' · Eksik pozisyonlarda son bilinen fiyat kullanıldı; toplam tahminidir':''));
- put('sim-note','Kural: BIST hisselerinde 5 teknik koşuldan en az 3\'ünü sağlayan en güçlü 5 hisse seçilir. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Günlük kapanış verisi gecikmeli olabilir. Eksik fiyatlarda son bilinen fiyat kullanılır; toplam tahminidir. Kayıt bu tarayıcıda saklanır.');
+ put('sim-note','Kural: BIST hisselerinde 5 teknik koşuldan en az 4\'ünü sağlayan en güçlü 5 AL adayı seçilir. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Günlük kapanış verisi gecikmeli olabilir. Eksik fiyatlarda son bilinen fiyat kullanılır; toplam tahminidir. Kayıt bu tarayıcıda saklanır.');
 }
 
 const SIGNAL_KEY='finance-radar-signal-history-v1';
@@ -269,6 +269,6 @@ function runHistoricalBacktest(m){
    tbody.append(tr);
   }
  }
- put('backtest-note','Kapsam: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse. Her hissenin kronolojik ilk %70’i geliştirme/geçmiş bölümüdür; son %30’u yalnızca ayrılmış test dönemi olarak ölçülür. Bu test döneminde eşikler değiştirilmez. İşlem sinyali kapanışta hesaplanır; giriş sonraki işlem günü açılışından, çıkış vade sonu kapanışından varsayılır. AL ve SAT başarı/getirileri ayrı gösterilir. İşlem başına %0,1 giriş + %0,1 çıkış maliyeti düşülür. SAT teorik ters yön getirisidir; açığa satış imkânı varsayılmaz. Test; vergi, kayma, temettü, likidite, pazar tedbirleri ve portföy ağırlıklandırmasını kapsamaz. Son %30’da 60 günlük az sayıda gözlem çıkabilir; işlem sayısını mutlaka dikkate alın. Bu bir portföy backtesti değildir.');
+ put('backtest-note','Kapsam: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse. Her hissenin geçmiş verisinin ilk %70’i test sonuçlarına dahil edilmez; son %30’u ayrılmış değerlendirme dönemi olarak ölçülür. Kurallar önceden belirlenmiştir; test dönemine bakılarak eşik ayarı veya model eğitimi yapılmaz. İşlem sinyali kapanışta hesaplanır; giriş sonraki işlem günü açılışından, çıkış vade sonu kapanışından varsayılır. AL ve SAT başarı/getirileri ayrı gösterilir. İşlem başına %0,1 giriş + %0,1 çıkış maliyeti düşülür. SAT teorik ters yön getirisidir; açığa satış imkânı varsayılmaz. Test; vergi, kayma, temettü, likidite, pazar tedbirleri ve portföy ağırlıklandırmasını kapsamaz. Son %30’da 60 günlük az sayıda gözlem çıkabilir; işlem sayısını mutlaka dikkate alın. Bu bir portföy backtesti değildir.');
 }
 </script></body></html>
