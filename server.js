@@ -240,13 +240,14 @@ async function tuikBulletinValue(id,label,regex,frequency) {
     const monthMatch=plain.match(/(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+(20\d{2})/i);
     const quarterMatch=plain.match(/(I|II|III|IV)\. Çeyrek[^.]{0,45}(20\d{2})/i);
     const date=monthMatch?monthMatch[2]+'-'+months[monthMatch[1]]:quarterMatch?quarterMatch[2]+'-Q'+({I:1,II:2,III:3,IV:4}[quarterMatch[1]]):'';
+    console.log('[macro] TÜİK '+label+' loaded: '+value+' ('+date+')');
     return {ok:true,value,date,frequency,source:'TÜİK resmî haber bülteni · '+label,retrievedAt:new Date().toISOString()};
   },3600000);
 }
-async function safeTurkeyCpi(){try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE\)?\s*yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK TÜFE verisi alınamadı'};}}
-async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){return {ok:false,error:'Güncel TÜİK GSYH verisi alınamadı'};}}
-async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK işsizlik verisi alınamadı'};}}
-async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK sanayi üretimi verisi alınamadı'};}}
+async function safeTurkeyCpi(){try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE\)?\s*yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK CPI failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK TÜFE verisi alınamadı'};}}
+async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){console.warn('[macro] TÜİK GDP failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK GSYH verisi alınamadı'};}}
+async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){console.warn('[macro] TÜİK unemployment failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK işsizlik verisi alınamadı'};}}
+async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK industry failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK sanayi üretimi verisi alınamadı'};}}
 async function safeTurkeyCurrentAccount(){return {ok:false,error:'TCMB cari denge için EVDS API anahtarı gerekli; eski yıllık World Bank verisi gösterilmiyor'};}
 
 function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt vermiyor') {
