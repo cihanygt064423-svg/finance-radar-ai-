@@ -312,7 +312,7 @@ async function safeTurkeyCurrentAccount(){
 
 function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt vermiyor') {
   const make=(rows,side)=>{
-    const scored=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)).map(x=>{
+    const scored=(rows||[]).filter(x=>x&&x.ok!==false&&x.recommendationEligible!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)&&freshness(x,120).fresh).map(x=>{
       const bullish=[x.price>x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50,x.rsi14>=52&&x.rsi14<=68,x.change5d>0,x.volumeRatio>=1].filter(Boolean).length;
       const bearish=[x.price<x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price<x.sma50,x.rsi14<45,x.change5d<0,x.volumeRatio>=1].filter(Boolean).length;
       return {...x,score:side==='buy'?bullish:bearish};
@@ -323,7 +323,7 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
     const symbol=String(x.symbol||'').replace('.IS','');
     const action=side==='buy'?(x.score>=4?'GÜÇLÜ İZLEME ADAYI':'İZLE'):'RİSK / ZAYIFLIK';
     const range=Number.isFinite(x.atr14)?'ATR '+Number(x.atr14).toFixed(2):'ATR yok';
-    return '- '+(x.name||symbol)+' ('+symbol+') · '+action+' · Son fiyat '+Number(x.price).toFixed(2)+' · Günlük '+(x.change1d>=0?'+':'')+Number(x.change1d||0).toFixed(2)+'% · RSI '+Number(x.rsi14).toFixed(1)+' · 5 günlük '+(x.change5d>=0?'+':'')+Number(x.change5d).toFixed(2)+'% · '+range;
+    return '- '+(x.name||symbol)+' ('+symbol+') · '+action+' · Son kapanış '+Number(x.price).toFixed(2)+' ('+(x.time?new Date(x.time).toISOString().slice(0,10):'tarih yok')+') · Günlük '+(x.change1d>=0?'+':'')+Number(x.change1d||0).toFixed(2)+'% · RSI '+Number(x.rsi14).toFixed(1)+' · 5 günlük '+(x.change5d>=0?'+':'')+Number(x.change5d).toFixed(2)+'% · '+range;
   }).join('\n'):'- Şu an eşik üstünde yeterli teknik sinyal bulunamadı.';
   const sections=[],recommendations=[];
   for(const [label,rows] of [['BIST',market.bistStocks],['ABD',market.usStocks]]) {
@@ -340,7 +340,7 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
     };
     recommendations.push(...buys.map(x=>build(x,'buy')),...sells.map(x=>build(x,'sell')));
   }
-  return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations};
+  return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. Yalnızca son 120 saat içinde kapanış verisi bulunan ve işlem kısıtı olmayan hisseler öneri havuzuna alınır. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations:guardRecommendations(recommendations,market)};
 }
 function rankStocksForAi(rows,limit=20) {
   const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
@@ -359,7 +359,7 @@ function freshness(record,maxHours) {
   return {fresh:age>=-1&&age<=maxHours,ageHours:Number.isFinite(age)?Math.max(0,Math.round(age)):null,time:record&&record.time||null,source:record&&record.source||'Kaynak belirtilmemiş'};
 }
 function buildDataQuality(market,macro={}) {
-  const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
+  const stocks=[...(market.bistStockChecks||market.bistStocks||[]),...(market.usStockChecks||market.usStocks||[])];
   const indexKeys=['bist100','sp500','nasdaq'];
   const indexes=indexKeys.map(key=>{
     const x=market[key],f=x&&x.ok&&Number.isFinite(x.price)?freshness(x,120):{fresh:false,ageHours:null,time:null,source:'Veri yok'};
@@ -375,13 +375,15 @@ function buildDataQuality(market,macro={}) {
   const availableIndexes=indexes.filter(x=>x.available&&x.fresh).length;
   const stockRatio=stockChecks.length?freshStocks/stockChecks.length:0;
   const indexRatio=indexKeys.length?availableIndexes/indexKeys.length:0;
-  const score=Math.round(100*(stockRatio*.75+indexRatio*.25));
-  return {checkedAt:new Date().toISOString(),score,status:score>=90?'Yüksek veri erişimi':score>=70?'Kısmi veri erişimi':'Düşük veri erişimi',
+  const coverageRatio=stockChecks.length?stockChecks.filter(x=>x.available).length/stockChecks.length:0;
+  const indicatorRatio=stockChecks.length?indicatorStocks/stockChecks.length:0;
+  const score=Math.round(100*(coverageRatio*.35+stockRatio*.30+indicatorRatio*.25+indexRatio*.10));
+  return {checkedAt:new Date().toISOString(),score,status:score>=90?'Yüksek veri kapsamı':score>=70?'Kısmi veri kapsamı':'Düşük veri kapsamı',
     stockCoverage:{available:stockChecks.filter(x=>x.available).length,total:stockChecks.length,fresh:freshStocks,withIndicators:indicatorStocks},
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
     indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,
     externalCrossCheck:{performed:false,note:'Fiyatlar bağımsız ikinci bir piyasa veri sağlayıcısıyla otomatik karşılaştırılmıyor.'},
-    methodology:'Puan; takip evrenindeki hisselerin fiyat verisinin bulunması ve son 120 saat içinde olması (%75), üç ana endeksin verisinin bulunması ve güncelliği (%25) üzerinden hesaplanır. Bağımsız fiyat doğrulaması değildir.'};
+    methodology:'Puan; takip evreninde fiyat verisi bulunması (%35), verinin son 120 saatte olması (%30), teknik göstergelerin tamlığı (%25) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. Bu puan veri kapsamı/güncelliğidir; fiyat doğruluğu veya bağımsız doğrulama puanı değildir.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
@@ -395,9 +397,10 @@ function matchRecommendationData(rec,market) {
   return {record:stock,label:stock.name||stock.symbol,maxHours:120,category:String(stock.symbol||'').endsWith('.IS')?'BIST':'ABD'};
 }
 function guardRecommendations(recommendations,market) {
-  return (recommendations||[]).slice(0,12).map(rec=>{
+  return (recommendations||[]).map(rec=>{
     const match=matchRecommendationData(rec,market);
     if(!match||!match.record||match.record.ok===false) return {...rec,category:'Hisse',action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' Hisse kodu takip evreninde eşleştirilemedi; karar BEKLE olarak düzeltildi.'};
+    if(match.record.recommendationEligible===false) return {...rec,category:match.category,action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' '+match.label+' için özel pazar durumu nedeniyle otomatik AL/SAT üretilmiyor.'};
     const state=freshness(match.record,match.maxHours);
     if(!state.fresh) return {...rec,category:match.category,action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' '+match.label+' fiyat verisi güncel değil veya zaman damgası yok; yeni veri gelene kadar işlem yok.'};
     return {...rec,category:match.category};
@@ -476,8 +479,8 @@ async function allData() {
   const symbols={bist100:'XU100.IS',sp500:'^GSPC',nasdaq:'^IXIC'};
   const keys=Object.keys(symbols);
   const bistSymbols=[
-    ['AEFES','Anadolu Efes'],['AGHOL','Anadolu Grubu Holding'],['AHGAZ','Ahlatcı Doğalgaz'],['AKBNK','Akbank'],['AKCNS','Akçansa'],['AKFYE','Akfen Yenilenebilir Enerji'],['AKSA','Aksa Akrilik'],['AKSEN','Aksa Enerji'],['ALARK','Alarko Holding'],['ALBRK','Albaraka Türk'],['ALTNY','Altınay Savunma'],['ANHYT','Anadolu Hayat Emeklilik'],['ANSGR','Anadolu Sigorta'],['ARCLK','Arçelik'],['ASELS','Aselsan'],['ASTOR','Astor Enerji'],['AYGAZ','Aygaz'],['BERA','Bera Holding'],['BIMAS','BİM Mağazalar'],['BINHO','1000 Yatırımlar Holding'],['BRSAN','Borusan Boru'],['BRYAT','Borusan Yatırım'],['BTCIM','Batıçim'],['CANTE','Çan2 Termik'],['CCOLA','Coca-Cola İçecek'],['CIMSA','Çimsa'],['CVKMD','CVK Maden'],['CWENE','CW Enerji'],['DOAS','Doğuş Otomotiv'],['DOHOL','Doğan Holding'],['ECILC','Eczacıbaşı İlaç'],['ECZYT','Eczacıbaşı Yatırım'],['EGEEN','Ege Endüstri'],['EGGUB','Ege Gübre'],['EKGYO','Emlak Konut GYO'],['ENERY','Enerya Enerji'],['ENJSA','Enerjisa Enerji'],['ENKAI','Enka İnşaat'],['ENTRA','IC Enterra Yenilenebilir Enerji'],['EREGL','Ereğli Demir Çelik'],['EUREN','Europen Endüstri'],['FENER','Fenerbahçe'],['FROTO','Ford Otosan'],['GARAN','Garanti BBVA'],['GLRMK','Gülermak'],['GLYHO','Global Yatırım Holding'],['GRSEL','Gür-Sel Turizm'],['GUBRF','Gübre Fabrikaları'],['GWIND','Galata Wind'],['HALKB','Halkbank'],['HEKTS','Hektaş'],['ISCTR','İş Bankası C'],['ISDMR','İskenderun Demir Çelik'],['ISMEN','İş Yatırım'],['KARSN','Karsan'],['KATMR','Katmerciler'],['KCAER','Kocaer Çelik'],['KCHOL','Koç Holding'],['KORDS','Kordsa'],['KRDMD','Kardemir D'],['LMKDC','Limak Doğu Anadolu Çimento'],['MAVI','Mavi Giyim'],['MGROS','Migros'],['MPARK','MLP Sağlık'],['OBAMS','Oba Makarnacılık'],['ODAS','Odaş Elektrik'],['OTKAR','Otokar'],['OYAKC','Oyak Çimento'],['PAHOL','Pasifik Holding'],['PETKM','Petkim'],['PGSUS','Pegasus'],['RGYAS','Rönesans Gayrimenkul'],['RYSAS','Reysaş Lojistik'],['SAHOL','Sabancı Holding'],['SASA','Sasa Polyester'],['SISE','Şişecam'],['SNGYO','Sinpaş GYO'],['SOKM','Şok Marketler'],['TABGD','Tab Gıda'],['TAVHL','TAV Havalimanları'],['TCELL','Turkcell'],['TCKRC','Kıraç Galvaniz'],['THYAO','Türk Hava Yolları'],['TKFEN','Tekfen Holding'],['TOASO','Tofaş'],['TRALT','Türk Altın İşletmeleri'],['TRENJ','TR Doğal Enerji Kaynakları'],['TRGYO','Torunlar GYO'],['TRMET','TR Anadolu Metal Madencilik'],['TSKB','TSKB'],['TTKOM','Türk Telekom'],['TTRAK','Türk Traktör'],['TUKAS','Tukaş'],['TUPRS','Tüpraş'],['TURSG','Türkiye Sigorta'],['ULKER','Ülker Bisküvi'],['VAKBN','VakıfBank'],['VESTL','Vestel'],['YKBNK','Yapı Kredi'],['ZOREN','Zorlu Enerji']
-  ].map(([symbol,name])=>({symbol:symbol+'.IS',name}));
+    ['AEFES','Anadolu Efes'],['AGHOL','Anadolu Grubu Holding'],['AHGAZ','Ahlatcı Doğalgaz'],['AKBNK','Akbank'],['AKCNS','Akçansa'],['AKFYE','Akfen Yenilenebilir Enerji'],['AKSA','Aksa Akrilik'],['AKSEN','Aksa Enerji'],['ALARK','Alarko Holding'],['ALBRK','Albaraka Türk'],['ALTNY','Altınay Savunma'],['ANHYT','Anadolu Hayat Emeklilik'],['ANSGR','Anadolu Sigorta'],['ARCLK','Arçelik'],['ASELS','Aselsan'],['ASTOR','Astor Enerji'],['AYGAZ','Aygaz'],['BERA','Bera Holding'],['BIMAS','BİM Mağazalar'],['BINHO','1000 Yatırımlar Holding'],['BRSAN','Borusan Boru'],['BRYAT','Borusan Yatırım'],['BTCIM','Batıçim'],['CANTE','Çan2 Termik'],['CCOLA','Coca-Cola İçecek'],['CIMSA','Çimsa'],['CVKMD','CVK Maden'],['CWENE','CW Enerji'],['DOAS','Doğuş Otomotiv'],['DOHOL','Doğan Holding'],['ECILC','Eczacıbaşı İlaç'],['ECZYT','Eczacıbaşı Yatırım'],['EGEEN','Ege Endüstri'],['EGGUB','Ege Gübre'],['EKGYO','Emlak Konut GYO'],['ENERY','Enerya Enerji'],['ENJSA','Enerjisa Enerji'],['ENKAI','Enka İnşaat'],['ENTRA','IC Enterra Yenilenebilir Enerji'],['EREGL','Ereğli Demir Çelik'],['EUREN','Europen Endüstri'],['FENER','Fenerbahçe'],['FROTO','Ford Otosan'],['GARAN','Garanti BBVA'],['GLRMK','Gülermak'],['GLYHO','Global Yatırım Holding'],['GRSEL','Gür-Sel Turizm'],['GUBRF','Gübre Fabrikaları'],['GWIND','Galata Wind'],['HALKB','Halkbank'],['HEKTS','Hektaş'],['ISCTR','İş Bankası C'],['ISDMR','İskenderun Demir Çelik'],['ISMEN','İş Yatırım'],['KARSN','Karsan'],['KATMR','Katmerciler'],['KCAER','Kocaer Çelik'],['KCHOL','Koç Holding'],['KORDS','Kordsa'],['KRDMD','Kardemir D'],['LMKDC','Limak Doğu Anadolu Çimento'],['MAVI','Mavi Giyim'],['MGROS','Migros'],['MPARK','MLP Sağlık'],['OBAMS','Oba Makarnacılık'],['ODAS','Odaş Elektrik'],['OTKAR','Otokar'],['OYAKC','Oyak Çimento'],['PAHOL','Pasifik Holding'],['PETKM','Petkim'],['PGSUS','Pegasus'],['RGYAS','Rönesans Gayrimenkul'],['RYSAS','Reysaş Lojistik'],['SAHOL','Sabancı Holding'],['SASA','Sasa Polyester'],['SISE','Şişecam'],['SNGYO','Sinpaş GYO'],['SOKM','Şok Marketler'],['TABGD','Tab Gıda'],['TAVHL','TAV Havalimanları'],['TCELL','Turkcell'],['TCKRC','Kıraç Galvaniz'],['THYAO','Türk Hava Yolları'],['TKFEN','Tekfen Holding'],['TOASO','Tofaş'],['TRALT','Türk Altın İşletmeleri'],['TRENJ','TR Doğal Enerji Kaynakları'],['TERA','Tera Yatırım Menkul Değerler · Yakın İzleme Pazarı',false],['TEHOL','Tera Yatırım Teknoloji Holding'],['TRGYO','Torunlar GYO'],['TRMET','TR Anadolu Metal Madencilik'],['TSKB','TSKB'],['TTKOM','Türk Telekom'],['TTRAK','Türk Traktör'],['TUKAS','Tukaş'],['TUPRS','Tüpraş'],['TURSG','Türkiye Sigorta'],['ULKER','Ülker Bisküvi'],['VAKBN','VakıfBank'],['VESTL','Vestel'],['YKBNK','Yapı Kredi'],['ZOREN','Zorlu Enerji']
+  ].map(([symbol,name,recommendationEligible=true])=>({symbol:symbol+'.IS',name,recommendationEligible,marketStatus:recommendationEligible?'normal':'Yakın İzleme Pazarı'}));
   const usSymbols=[
     ['AAPL','Apple'],['ABBV','AbbVie'],['ABT','Abbott'],['ACN','Accenture'],['ADBE','Adobe'],['AIG','American International Group'],['AMD','AMD'],['AMGN','Amgen'],['AMT','American Tower'],['AMZN','Amazon'],['AVGO','Broadcom'],['AXP','American Express'],['BA','Boeing'],['BAC','Bank of America'],['BK','BNY Mellon'],['BKNG','Booking Holdings'],['BLK','BlackRock'],['BMY','Bristol Myers Squibb'],['BRK-B','Berkshire Hathaway'],['C','Citigroup'],['CAT','Caterpillar'],['CHTR','Charter Communications'],['CL','Colgate-Palmolive'],['CMCSA','Comcast'],['COF','Capital One'],['COP','ConocoPhillips'],['COST','Costco'],['CRM','Salesforce'],['CSCO','Cisco'],['CVS','CVS Health'],['CVX','Chevron'],['DHR','Danaher'],['DIS','Disney'],['DOW','Dow'],['DUK','Duke Energy'],['EMR','Emerson Electric'],['EXC','Exelon'],['F','Ford'],['FDX','FedEx'],['GD','General Dynamics'],['GE','GE Aerospace'],['GEV','GE Vernova'],['GILD','Gilead Sciences'],['GM','General Motors'],['GOOGL','Alphabet'],['GOOG','Alphabet Class C'],['HONA','Honeywell Aerospace'],['GS','Goldman Sachs'],['HD','Home Depot'],['IBM','IBM'],['INTC','Intel'],['JNJ','Johnson & Johnson'],['JPM','JPMorgan Chase'],['KHC','Kraft Heinz'],['KO','Coca-Cola'],['LIN','Linde'],['LLY','Eli Lilly'],['LMT','Lockheed Martin'],['LOW','Lowe’s'],['MA','Mastercard'],['MCD','McDonald’s'],['MDLZ','Mondelez'],['MDT','Medtronic'],['META','Meta Platforms'],['MMM','3M'],['MO','Altria'],['MRK','Merck'],['MS','Morgan Stanley'],['MSFT','Microsoft'],['NEE','NextEra Energy'],['NFLX','Netflix'],['NKE','Nike'],['NVDA','Nvidia'],['ORCL','Oracle'],['PEP','PepsiCo'],['PFE','Pfizer'],['PG','Procter & Gamble'],['PM','Philip Morris'],['QCOM','Qualcomm'],['RTX','RTX'],['SBUX','Starbucks'],['SCHW','Charles Schwab'],['SO','Southern Company'],['SPG','Simon Property Group'],['T','AT&T'],['TGT','Target'],['TMO','Thermo Fisher'],['TMUS','T-Mobile'],['TSLA','Tesla'],['TXN','Texas Instruments'],['UNH','UnitedHealth'],['UNP','Union Pacific'],['UPS','UPS'],['USB','U.S. Bancorp'],['V','Visa'],['VZ','Verizon'],['WBA','Walgreens'],['WFC','Wells Fargo'],['WMT','Walmart'],['XOM','Exxon Mobil']
   ].map(([symbol,name])=>({symbol,name}));
@@ -494,7 +497,9 @@ async function allData() {
   ]);
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
-  market.bistStocks=bistResults.filter(x=>x&&x.ok);
+  market.bistStockChecks=bistResults;
+  market.usStockChecks=usResults;
+  market.bistStocks=bistResults.filter(x=>x&&x.ok).map(x=>{const meta=bistSymbols.find(y=>y.symbol===x.symbol);return {...x,recommendationEligible:meta?meta.recommendationEligible!==false:true,marketStatus:meta&&meta.marketStatus||'normal'};});
   market.usStocks=usResults.filter(x=>x&&x.ok);
   market.stocks=market.bistStocks;
   market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
