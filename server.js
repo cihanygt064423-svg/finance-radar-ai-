@@ -143,11 +143,12 @@ async function bestFx(base,quote,symbol) {
 }
 async function fred(id) {
   const csv=await fetchText('https://fred.stlouisfed.org/graph/fredgraph.csv?id='+encodeURIComponent(id));
-  const rows=csv.trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(x=>x[1]&&x[1]!=='.'&&Number.isFinite(Number(x[1])));
+  const rows=csv.trim().split(/\r?\n/).slice(1).map(x=>x.split(',')).filter(x=>x[1]&&x[1]!=='.'&&Number.isFinite(Number(x[1]))).sort((a,b)=>a[0].localeCompare(b[0]));
   if(!rows.length) throw new Error('FRED seri yok');
   const [date,raw]=rows[rows.length-1], value=Number(raw);
   if(id==='CPIAUCSL') {
-    const prior=rows.find(x=>x[0]===String(Number(date.slice(0,4))-1)+date.slice(4));
+    const priorYear=String(Number(date.slice(0,4))-1);
+    const prior=rows.find(x=>x[0].slice(0,7)===priorYear+date.slice(4,7));
     if(!prior||!Number(prior[1])) throw new Error('FRED TÜFE karşılaştırma verisi yok');
     return {value:(value/Number(prior[1])-1)*100,date,source:'FRED · ABD TÜFE yıllık değişim'};
   }
@@ -168,7 +169,8 @@ async function safeUsCpi() {
         seriesid:['CUUR0000SA0'],startyear:String(year-1),endyear:String(year)
       },{},12000);
       const rows=data&&data.Results&&data.Results.series&&data.Results.series[0]&&data.Results.series[0].data||[];
-      const usable=rows.filter(x=>/^M(0[1-9]|1[0-2])$/.test(String(x.period||''))&&Number.isFinite(Number(x.value)));
+      const usable=rows.filter(x=>/^M(0[1-9]|1[0-2])$/.test(String(x.period||''))&&Number.isFinite(Number(x.value)))
+        .sort((a,b)=>Number(b.year)-Number(a.year)||Number(String(b.period).slice(1))-Number(String(a.period).slice(1)));
       const latest=usable[0];
       if(!latest) throw new Error('BLS TÜFE gözlemi bulunamadı');
       const prior=usable.find(x=>String(x.year)===String(Number(latest.year)-1)&&x.period===latest.period);
