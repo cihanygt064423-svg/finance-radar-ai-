@@ -159,7 +159,31 @@ async function fred(id) {
   if(id==='A191RL1Q225SBEA') return {value,date,source:'FRED / BEA · ABD reel GSYH çeyreklik büyüme, yıllıklandırılmış'};
   return {value,date,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
-async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){return {ok:false,error:'FRED serisi alınamadı: '+id};} }
+async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000)};}catch(e){console.warn('[macro] FRED '+id+' failed:',String(e&&e.message||e).slice(0,140));return {ok:false,error:'FRED serisi alınamadı: '+id};} }
+async function safeUsCpi() {
+  return cached('macro:us-cpi',async()=>{
+    try {
+      const year=new Date().getUTCFullYear();
+      const data=await fetchJsonPost('https://api.bls.gov/publicAPI/v1/timeseries/data/CUUR0000SA0',{
+        seriesid:['CUUR0000SA0'],startyear:String(year-1),endyear:String(year)
+      },{},12000);
+      const rows=data&&data.Results&&data.Results.series&&data.Results.series[0]&&data.Results.series[0].data||[];
+      const usable=rows.filter(x=>/^M(0[1-9]|1[0-2])$/.test(String(x.period||''))&&Number.isFinite(Number(x.value)));
+      const latest=usable[0];
+      if(!latest) throw new Error('BLS TÜFE gözlemi bulunamadı');
+      const prior=usable.find(x=>String(x.year)===String(Number(latest.year)-1)&&x.period===latest.period);
+      if(!prior||!Number(prior.value)) throw new Error('BLS yıllık karşılaştırma gözlemi bulunamadı');
+      return {ok:true,value:(Number(latest.value)/Number(prior.value)-1)*100,date:String(latest.year)+'-'+String(latest.period).slice(1),source:'U.S. Bureau of Labor Statistics · CPI-U, yıllık değişim'};
+    } catch(blsError) {
+      console.warn('[macro] BLS CPI failed; trying FRED:',String(blsError&&blsError.message||blsError).slice(0,140));
+      try { return {ok:true,...await fred('CPIAUCSL')}; }
+      catch(fredError) {
+        console.warn('[macro] FRED CPI fallback failed:',String(fredError&&fredError.message||fredError).slice(0,140));
+        return {ok:false,error:'ABD TÜFE verisi BLS ve FRED kaynaklarından alınamadı'};
+      }
+    }
+  },3600000);
+}
 async function mapLimit(items, limit, fn) {
   const out=new Array(items.length); let next=0;
   await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=next++;if(i>=items.length)break;out[i]=await fn(items[i],i);}}));
@@ -498,7 +522,7 @@ async function allData() {
 
     ]),
     Promise.allSettled([
-      safeFred('CPIAUCSL'),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
+      safeUsCpi(),safeFred('FEDFUNDS'),safeFred('UNRATE'),safeFred('DGS10'),
       safeEcb('FM','D.U2.EUR.4F.KR.DFR.LEV','Euro Bölgesi mevduat faizi'),safeEcb('HICP','M.U2.N.000000.4D0.ANR','Euro Bölgesi yıllık enflasyonu'),
       safeTurkeyCpi(),safeFred('A191RL1Q225SBEA'),safeFred('PAYEMS'),safeFred('ICSA'),safeFred('T10Y2Y'),safeFred('PCEPI'),safeFred('INDPRO'),safeFred('RSAFS'),safeFred('UMCSENT'),
       safeWorldBank('NY.GDP.MKTP.KD.ZG','GSYH büyümesi'),safeWorldBank('SL.UEM.TOTL.ZS','işsizlik oranı'),safeWorldBank('BN.CAB.XOKA.GD.ZS','cari denge / GSYH')
