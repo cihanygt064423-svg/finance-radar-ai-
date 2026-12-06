@@ -197,6 +197,21 @@ async function ecbSeries(flow, key, label) {
   },3600000);
 }
 async function safeEcb(flow,key,label){try{return {ok:true,...await ecbSeries(flow,key,label)};}catch(e){return {ok:false,error:'ECB veri kaynağına ulaşılamadı'};}}
+function parseEvdsNumber(input) {
+  if(typeof input==='number') return input;
+  let s=String(input??'').trim().replace(/\s/g,'').replace(/[’']/g,'');
+  if(!s) return NaN;
+  const comma=s.lastIndexOf(','), dot=s.lastIndexOf('.');
+  if(comma>=0&&dot>=0) {
+    if(comma>dot) s=s.replace(/\./g,'').replace(',','.');
+    else s=s.replace(/,/g,'');
+  } else if(comma>=0) {
+    s=s.replace(',','.');
+  } else if((s.match(/\./g)||[]).length>1) {
+    s=s.replace(/\./g,'');
+  }
+  return Number(s);
+}
 async function evdsSeries(code, formula=0) {
   if(!process.env.EVDS_API_KEY) return {ok:false,error:'TCMB EVDS API anahtarı gerekli'};
   return cached('evds:'+code+':'+formula,async()=>{
@@ -209,8 +224,10 @@ async function evdsSeries(code, formula=0) {
     const field=code.replace(/\./g,'_');
     const row=[...rows].reverse().find(x=>x[field]!==null&&x[field]!==undefined&&String(x[field]).trim()!=='');
     if(!row) throw new Error('EVDS serisi boş');
-    const value=Number(String(row[field]).replace(/\./g,'').replace(',','.'));
+    const rawValue=row[field];
+    const value=parseEvdsNumber(rawValue);
     if(!Number.isFinite(value)) throw new Error('EVDS sayısal değer okunamadı');
+    console.log('[macro] EVDS '+code+' raw='+String(rawValue)+' parsed='+value);
     const rawDate=String(row.Tarih||row.TARIH||'');
     const dateMatch=rawDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
     const date=dateMatch?dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]:rawDate;
