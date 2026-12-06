@@ -222,9 +222,9 @@ function runHistoricalBacktest(m){
  const all=[...(m.bistStocks||[]).filter(x=>x.recommendationEligible!==false),...(m.usStocks||[])].filter(x=>x&&x.ok!==false&&x.identityValid===true&&Array.isArray(x.priceHistory)&&x.priceHistory.length>=120);
  const horizons=[1,5,20,60],results=[];
  for(const stock of all){
-  const bars=stock.priceHistory.filter(b=>b&&Number.isFinite(Number(b.price))&&Number(b.price)>0&&b.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
+  const bars=stock.priceHistory.filter(b=>b&&Number.isFinite(Number(b.price))&&Number(b.price)>0&&Number.isFinite(Number(b.open))&&Number(b.open)>0&&b.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   const n=bars.length;if(n<120)continue;
-  const close=bars.map(b=>Number(b.price)),volume=bars.map(b=>Number.isFinite(Number(b.volume))?Number(b.volume):0);
+  const close=bars.map(b=>Number(b.price)),open=bars.map(b=>Number(b.open)),volume=bars.map(b=>Number.isFinite(Number(b.volume))?Number(b.volume):0);
   const rsi=Array(n).fill(null);let ag=0,al=0;
   for(let i=1;i<n;i++){
    const d=close[i]-close[i-1],g=Math.max(d,0),l=Math.max(-d,0);
@@ -247,8 +247,9 @@ function runHistoricalBacktest(m){
    // Non-overlapping forward holdings: ignore fresh signals while a prior test position is open.
    let nextEntry=50;
    for(const sig of candidates){
-    const i=sig.i;if(i<nextEntry||i+h>=n)continue;
-    const raw=(close[i+h]/close[i]-1)*100;
+    const i=sig.i;if(i<nextEntry||i+h>=n||!Number.isFinite(open[i+1])||open[i+1]<=0)continue;
+    // Signal is known after close i; enter at the next session open and exit at the close after h sessions.
+    const raw=(close[i+h]/open[i+1]-1)*100;
     const ret=(sig.action==='AL'?raw:-raw)-0.2;
     results.push({market:String(stock.symbol).endsWith('.IS')?'BIST':'ABD',horizon:h,action:sig.action,ret,win:ret>0});
     nextEntry=i+h;
@@ -267,6 +268,6 @@ function runHistoricalBacktest(m){
   }
  }
  const signals=results.length;
- put('backtest-note','Test kapsamı: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse · '+signals+' sonuçlanan, çakışmayan sinyal işlemi. Her vade için sinyal tarihi ayrı hesaplanır; açık pozisyon varken yeni sinyal sayılmaz. Canlı kural motorundaki 5 koşuldan en az 4’ü kullanılır. 0,1% giriş + 0,1% çıkış varsayımsal maliyet düşülmüştür. SAT sonuçları teorik ters yön getirisidir; açığa satış imkânı varsayılmaz. Test; vergi, kayma, temettü, likidite ve pazar tedbirlerini kapsamaz. Bu bir portföy backtesti değildir.');
+ put('backtest-note','Test kapsamı: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse · '+signals+' sonuçlanan, çakışmayan sinyal işlemi. Sinyal tamamlanmış gün kapanışında hesaplanır; giriş izleyen işlem gününün açılışından, çıkış ilgili vadenin son gün kapanışından varsayılır. Her vade için sinyal tarihi ayrı hesaplanır; açık pozisyon varken yeni sinyal sayılmaz. Canlı kural motorundaki 5 koşuldan en az 4’ü kullanılır. 0,1% giriş + 0,1% çıkış varsayımsal maliyet düşülmüştür. SAT sonuçları teorik ters yön getirisidir; açığa satış imkânı varsayılmaz. Test; vergi, kayma, temettü, likidite ve pazar tedbirlerini kapsamaz. Bu bir portföy backtesti değildir.');
 }
 </script></body></html>
