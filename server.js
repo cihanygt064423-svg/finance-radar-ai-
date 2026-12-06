@@ -312,12 +312,22 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
     const range=Number.isFinite(x.atr14)?'ATR '+Number(x.atr14).toFixed(2):'ATR yok';
     return '- '+(x.name||symbol)+' ('+symbol+') · '+action+' · Son fiyat '+Number(x.price).toFixed(2)+' · Günlük '+(x.change1d>=0?'+':'')+Number(x.change1d||0).toFixed(2)+'% · RSI '+Number(x.rsi14).toFixed(1)+' · 5 günlük '+(x.change5d>=0?'+':'')+Number(x.change5d).toFixed(2)+'% · '+range;
   }).join('\n'):'- Şu an eşik üstünde yeterli teknik sinyal bulunamadı.';
-  const sections=[];
+  const sections=[],recommendations=[];
   for(const [label,rows] of [['BIST',market.bistStocks],['ABD',market.usStocks]]) {
-    sections.push(label+' · OLUMLU TEKNİK GÖRÜNÜM\n'+format(make(rows,'buy'),'buy'));
-    sections.push(label+' · ZAYIF TEKNİK GÖRÜNÜM\n'+format(make(rows,'sell'),'sell'));
+    const buys=make(rows,'buy'),sells=make(rows,'sell');
+    sections.push(label+' · OLUMLU TEKNİK GÖRÜNÜM\n'+format(buys,'buy'));
+    sections.push(label+' · ZAYIF TEKNİK GÖRÜNÜM\n'+format(sells,'sell'));
+    const build=(x,side)=>{
+      const atr=Number.isFinite(x.atr14)&&x.atr14>0?x.atr14:null;
+      const buy=side==='buy',action=buy?(x.score>=4?'AL':'BEKLE'):(x.score>=4?'SAT':'BEKLE');
+      const target=atr?(x.price+(buy?2:-2)*atr).toFixed(2):'belirlenemiyor';
+      const stop=atr?(x.price+(buy?-1.5:1.5)*atr).toFixed(2):'belirlenemiyor';
+      const conditions=[x.price>x.sma20?'Fiyat SMA20 üzerinde':'Fiyat SMA20 altında',x.sma50!==null&&x.sma50!==undefined?(x.price>x.sma50?'SMA50 üzerinde':'SMA50 altında'):'SMA50 verisi yok',x.rsi14>=52&&x.rsi14<=68?'RSI dengeli bölgede':('RSI '+Number(x.rsi14).toFixed(1)),x.change5d>0?'5 günlük momentum pozitif':'5 günlük momentum negatif',x.volumeRatio>=1?'Hacim ortalamanın üzerinde':'Hacim ortalamanın altında'];
+      return {asset:x.symbol,companyName:x.name||x.symbol,category:label,action,confidence:Math.min(90,55+x.score*8),horizon:'1-5 işlem günü',entry:Number(x.price).toFixed(2),target,stop,reason:conditions.join('; '),risk:atr&&atr/x.price>0.05?'Yüksek':'Orta',score:x.score};
+    };
+    recommendations.push(...buys.map(x=>build(x,'buy')),...sells.map(x=>build(x,'sell')));
   }
-  return {status:'fallback',headline:'Otomatik hisse taraması · üretken AI bağlantısı beklemede',text:sections.join('\n\n')+'\n\nNot: Bu bölüm tüm alınabilen hisselerde SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString()};
+  return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations};
 }
 function rankStocksForAi(rows,limit=20) {
   const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
