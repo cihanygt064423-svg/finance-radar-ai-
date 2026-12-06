@@ -514,7 +514,8 @@ async function allData() {
   const identityAudit=[...bistResults,...usResults];
   const identityValidCount=identityAudit.filter(x=>x&&x.ok&&x.identityValid===true).length;
   const identityIssues=identityAudit.filter(x=>x&&x.ok&&x.identityValid!==true).map(x=>({symbol:x.symbol,providerSymbol:x.providerSymbol,quoteType:x.quoteType,providerName:x.providerName}));
-  console.log('[identity] verified '+identityValidCount+'/'+identityAudit.length+'; unresolved '+JSON.stringify(identityIssues.slice(0,40)));
+  const unavailable=identityAudit.filter(x=>!x||x.ok!==true).map(x=>({symbol:x&&x.symbol||'?',error:x&&x.error||'Veri alınamadı'}));
+  console.log('[identity] verified '+identityValidCount+'/'+identityAudit.length+'; unresolved '+JSON.stringify(identityIssues.slice(0,40))+'; unavailable '+JSON.stringify(unavailable));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
