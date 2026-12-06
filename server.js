@@ -94,7 +94,7 @@ async function yahooStock(symbol) {
     const providerSymbol=String(r.meta.symbol||'').toUpperCase();
     const quoteType=String(r.meta.quoteType||'').toUpperCase();
     const providerName=String(r.meta.longName||r.meta.shortName||'');
-    const identityValid=providerSymbol===String(symbol).toUpperCase()&&quoteType==='EQUITY';
+    const identityValid=providerSymbol===String(symbol).toUpperCase()&&(!quoteType||quoteType==='EQUITY');
     const priceHistory=completedRows.slice(-70).map(x=>({time:new Date(x.t*1000).toISOString(),price:x.c}));
     return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,quoteType,exchangeName:String(r.meta.exchangeName||''),identityValid,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
@@ -398,7 +398,7 @@ function buildDataQuality(market,macro={}) {
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
     indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,
     externalCrossCheck:{performed:false,note:'Fiyatlar bağımsız ikinci bir piyasa veri sağlayıcısıyla otomatik karşılaştırılmıyor.'},
-    methodology:'Puan; fiyat verisi kapsamı (%30), son 120 saatte veri bulunması (%25), teknik gösterge tamlığı (%20), Yahoo sembolü ve EQUITY türü eşleşmesi (%15) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. Sembol kontrolü yalnızca Yahoo metadata eşleşmesidir; bağımsız fiyat doğrulaması değildir.'};
+    methodology:'Puan; fiyat verisi kapsamı (%30), son 120 saatte veri bulunması (%25), teknik gösterge tamlığı (%20), Yahoo sembol metadata eşleşmesi (%15) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. QuoteType alanı kaynakta varsa EQUITY olması beklenir. Bu kontrol şirketin hukuki kimliğinin veya fiyatın bağımsız doğrulaması değildir.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
