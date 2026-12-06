@@ -376,8 +376,8 @@ function guardRecommendations(recommendations,market) {
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   if(!process.env.GEMINI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'Gemini veya OpenRouter API anahtarı tanımlı değil.');
   const dataQuality=buildDataQuality(market,{});
-  const rankedBist=rankStocksForAi(market.bistStocks,24);
-  const rankedUs=rankStocksForAi(market.usStocks,24);
+  const rankedBist=rankStocksForAi(market.bistStocks,18);
+  const rankedUs=rankStocksForAi(market.usStocks,18);
   const compactRows=rows=>rows.map(x=>({
     symbol:x.symbol,name:x.name,price:x.price,currency:x.currency,time:x.time,source:x.source,
     change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,
@@ -420,7 +420,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
             generationConfig:{maxOutputTokens:3600,thinkingConfig:{thinkingLevel:'LOW'}}
           };
           console.log('[ai] equity Gemini request started: '+Buffer.byteLength(JSON.stringify(requestBody))+' bytes');
-          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},60000);
+          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},90000);
           const candidate=response.candidates&&response.candidates[0];
           if(candidate&&candidate.finishReason&&candidate.finishReason!=='STOP') throw new Error('Gemini yanıtı tamamlanmadı: '+candidate.finishReason);
           content=(candidate&&candidate.content&&candidate.content.parts||[]).map(x=>x.text||'').join('').trim();
@@ -468,6 +468,8 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
 
 let dailyAiRunDate = '';
 let dailyAiRunning = false;
+let dailyAiLastAttemptAt = 0;
+const DAILY_AI_RETRY_MS = 20 * 60 * 1000;
 function istanbulDateParts(date=new Date()) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   return Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -476,23 +478,45 @@ async function maybeRunDailyAi(market,macro,news,analysis) {
   const now=istanbulDateParts();
   const today=now.year+'-'+now.month+'-'+now.day;
   if(Number(now.hour)<12 || dailyAiRunDate===today || dailyAiRunning) return;
-  dailyAiRunDate=today;
+  const retryIn=DAILY_AI_RETRY_MS-(Date.now()-dailyAiLastAttemptAt);
+  if(dailyAiLastAttemptAt && retryIn>0) return;
   dailyAiRunning=true;
-  latestAiAnalysis={status:'pending',headline:'Günün AI analizi hazırlanıyor',text:'AI değerlendirmesi Türkiye saatiyle 12.00 sonrasında günde bir kez hazırlanır.'};
+  dailyAiLastAttemptAt=Date.now();
+  // Keep the last successful report visible while a new attempt runs.
+  if(!lastSuccessfulAiAnalysis && (!latestAiAnalysis || latestAiAnalysis.status==='pending')) {
+    latestAiAnalysis={status:'pending',headline:'Günün AI analizi hazırlanıyor',text:'AI değerlendirmesi Türkiye saatiyle 12.00 sonrasında hazırlanır.'};
+  }
   if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
   console.log('[ai] daily analysis started for '+today+' (Europe/Istanbul)');
+  let succeeded=false;
   try {
     const ai=await getAiAnalysis(market,macro,news,analysis);
-    latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'12:00 Europe/Istanbul'};
-    if(ai.status==='ok') lastSuccessfulAiAnalysis=latestAiAnalysis;
+    if(ai&&ai.status==='ok') {
+      latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'12:00 Europe/Istanbul'};
+      lastSuccessfulAiAnalysis=latestAiAnalysis;
+      dailyAiRunDate=today;
+      succeeded=true;
+    } else if(lastSuccessfulAiAnalysis) {
+      latestAiAnalysis={...lastSuccessfulAiAnalysis,status:'stale',lastAttemptError:String(ai&&ai.text||'AI sağlayıcısı yanıt vermedi').slice(0,180),headline:'Son başarılı AI raporu · yeni rapor bekleniyor'};
+    } else {
+      latestAiAnalysis={...(ai||buildQuantFallback(market,'Üretken AI raporu henüz oluşturulamadı')),analysisDate:today};
+    }
     if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
     console.log('[ai] daily analysis finished for '+today+'; status='+(ai.status||'unknown'));
   } catch(err) {
-    if(lastSuccessfulAiAnalysis){latestAiAnalysis={...lastSuccessfulAiAnalysis,status:'stale',lastAttemptError:String(err&&err.message||err).slice(0,140),headline:'Son başarılı AI raporu · bugünkü yenileme başarısız'};}
+    if(lastSuccessfulAiAnalysis){latestAiAnalysis={...lastSuccessfulAiAnalysis,status:'stale',lastAttemptError:String(err&&err.message||err).slice(0,140),headline:'Son başarılı AI raporu · yeni rapor bekleniyor'};}
     else {latestAiAnalysis=buildQuantFallback(market,'Günlük AI denemesi başarısız: '+String(err&&err.message||err).slice(0,120));latestAiAnalysis.analysisDate=today;}
     if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
     console.warn('[ai] daily analysis failed for '+today+': '+String(err&&err.message||err).slice(0,160));
-  } finally { dailyAiRunning=false; }
+  } finally {
+    dailyAiRunning=false;
+    if(!succeeded) {
+      console.log('[ai] next retry scheduled in 20 minutes for '+today);
+      setTimeout(()=>{
+        if(dashboardData&&dashboardData.market) maybeRunDailyAi(dashboardData.market,dashboardData.macro||{},dashboardData.news||[],dashboardData.analysis||{});
+      },DAILY_AI_RETRY_MS).unref?.();
+    }
+  }
 }
 function scheduleDailyAiCheck() {
   const now=new Date();
