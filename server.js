@@ -374,95 +374,9 @@ function guardRecommendations(recommendations,market) {
 }
 
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
-  if(!process.env.OPENAI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'OPENAI_API_KEY veya OPENROUTER_API_KEY tanımlı değil.');
-  const dataQuality=buildDataQuality(market,{});
-  const rankedBist=rankStocksForAi(market.bistStocks,10);
-  const rankedUs=rankStocksForAi(market.usStocks,10);
-  const compactRows=rows=>rows.map(x=>({
-    symbol:x.symbol,name:x.name,price:x.price,currency:x.currency,time:x.time,source:x.source,
-    change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,
-    atr14:x.atr14,high20:x.high20,low20:x.low20,volumeRatio:x.volumeRatio
-  }));
-  const headlines=(news||[]).slice(0,8).map(n=>({
-    title:String(n.translatedTitle||n.title||'').slice(0,180),
-    summary:String(n.translatedSummary||n.summary||'').slice(0,240),
-    source:n.source,published:n.published,link:n.link
-  }));
-  const systemPrompt='Sen Finance Radar AI adlı yalnızca Türkiye ve ABD hisse senetlerine odaklanan kıdemli, temkinli ve bağımsız hisse araştırma analistisin. Yalnızca sana verilen hisse verilerini ve haberleri kullan; fiyat, tarih, hedef, destek/direnç veya haber uydurma. BIST ve ABD piyasalarını kesinlikle ayrı analiz et ve önerileri birbirine karıştırma. BIST sembolleri .IS uzantılıdır; diğer semboller ABD hisseleridir.\n\nHer piyasa için ayrı ayrı mümkünse en az 3 AL/KADEMELİ AL adayı ve en az 3 SAT adayı seç; toplamda hedef 12 öneridir. Ancak yeterli veri veya gerçek sinyal yoksa sayıyı doldurmak için zorlama: daha az öneri ver ve nedenini analiz metninde açıkla. SAT mevcut uzun pozisyonu azaltma/çıkış anlamındadır; açığa satış veya kaldıraç önerme. BEKLE ve UZAK DUR kararlarını gerektiğinde kullan.\n\nHer hisseyi kendi piyasası içinde değerlendir. Teknik analizde fiyatın SMA20/SMA50 konumu, RSI14, 5 günlük momentum, ATR14, 20 günlük tepe/dip ve hacim oranını birlikte kullan. Tek günlük değişim tek başına karar nedeni olamaz. Hisse haberlerini yalnızca verilen başlık/özetlerden değerlendir; tarihini ve ilgili hisseyle bağlantısını kontrol et. Haberin hangi piyasaya ait olduğu belirsizse belirli bir hisseye bağlama.\n\nHer öneride vade (1-4 hafta veya 1-3 ay), 0-100 güven, giriş bölgesi, hedef, zarar-kes/geçersizlik seviyesi, gerekçe ve ana risk belirt. Seviyeler verilen OHLCV verisinden makul biçimde hesaplanamıyorsa belirlenemiyor yaz; sahte kesinlik üretme. Veri zaman damgası yoksa veya bayatsa işlem önerme, BEKLE olarak işaretle. Önce veri kalitesini ve son işlem zamanını değerlendir. Her iki piyasada fırsat yoksa bunu açıkça söyle. Portföyü ve risk profilini bilmediğini belirt; kesin kazanç vaadi verme.\n\nSADECE geçerli JSON döndür: {"analysis":"Önce BIST görünümü ve fırsatları, sonra ABD görünümü ve fırsatları; her piyasa için veri kalitesi, öne çıkan sektör/tema, alım-satım yaklaşımı ve yeterli aday yoksa nedeni","recommendations":[{"asset":"tam hisse kodu (BIST kodu veya ABD sembolü)","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı gerekçe","risk":"ana risk"}],"portfolio_note":"pozisyon büyüklüğü ve portföy bilinmediğine dair kısa not"}. Öneri dizisini BIST ve ABD olarak ayrı kümeler halinde sırala; her varlığın kodu hangi kümeye ait olduğunu açıkça göstermelidir.';
-  const userPayload={
-    asOf:new Date().toISOString(),
-    scope:'Yalnızca BIST ve ABD hisse senetleri',
-    dataQuality:{
-      checkedAt:dataQuality.checkedAt,
-      stockCoverage:{bist:market.bistStocks?.length||0,bistTotal:market.bistMovers?.total||0,us:market.usStocks?.length||0,usTotal:market.usMovers?.total||0},
-      staleStocks:(dataQuality.market||[]).filter(x=>!x.fresh).map(x=>({label:x.label,time:x.time,source:x.source})).slice(0,20)
-    },
-    benchmarks:{bist100:market.bist100,sp500:market.sp500,nasdaq:market.nasdaq},
-    bistCandidates:compactRows(rankedBist),
-    usCandidates:compactRows(rankedUs),
-    bestAndWorst:{
-      bistGainers:(market.bistMovers?.gainers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d})),
-      bistLosers:(market.bistMovers?.losers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d})),
-      usGainers:(market.usMovers?.gainers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d})),
-      usLosers:(market.usMovers?.losers||[]).slice(0,5).map(x=>({symbol:x.symbol,name:x.name,price:x.price,change1d:x.change1d}))
-    },
-    equityNews:headlines
-  };
-  try {
-    const result=await cached('ai:equity-decision-analysis',async()=>{
-      let content='',usedModel='',usedSource='',lastError='AI sağlayıcısı içerik döndürmedi';
-      if(process.env.OPENAI_API_KEY){
-        try{
-          const model=process.env.OPENAI_MODEL||'gpt-4.1-mini';
-          const startedAt=Date.now();
-          const response=await fetchJsonPost('https://api.openai.com/v1/chat/completions',{
-            model,temperature:0.15,max_tokens:3500,response_format:{type:'json_object'},
-            messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify(userPayload)}]
-          },{'Authorization':'Bearer '+process.env.OPENAI_API_KEY},60000);
-          const choice=response&&response.choices&&response.choices[0];
-          content=String(choice&&choice.message&&choice.message.content||'').trim();
-          console.log('[ai] OpenAI '+model+' response received in '+(Date.now()-startedAt)+'ms; chars='+content.length);
-          if(content){usedModel=response.model||model;usedSource='OpenAI API';}
-          else lastError='OpenAI boş yanıt döndürdü';
-        }catch(err){lastError='OpenAI: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] OpenAI failed:',String(err&&err.message||err).slice(0,180));}
-      }
-      if(!content&&process.env.OPENROUTER_API_KEY){
-        const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free'];
-        for(const model of models){
-          try{
-            const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-              model,temperature:0.15,max_tokens:3000,response_format:{type:'json_object'},provider:{sort:'throughput',allow_fallbacks:true},
-              messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify(userPayload)}]
-            },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'},40000);
-            const choice=response&&response.choices&&response.choices[0];
-            const raw=choice&&choice.message&&choice.message.content;
-            content=(Array.isArray(raw)?raw.map(x=>x&&x.text||'').join(''):raw||'').trim();
-            console.log('[ai] OpenRouter '+model+' finish='+String(choice&&choice.finish_reason||'none')+' chars='+content.length+' model='+String(response&&response.model||model));
-            if(content){usedModel=response.model||model;usedSource='OpenRouter · ücretsiz model rotası';break;}
-            lastError='OpenRouter boş yanıt ('+model+')';
-          }catch(err){lastError='OpenRouter: '+String(err&&err.message||err).slice(0,150);}
-        }
-      }
-      if(!content)throw new Error(lastError);
-      let parsed;
-      try{parsed=JSON.parse(content);}
-      catch(e){const raw=String(content),first=raw.indexOf('{'),last=raw.lastIndexOf('}');if(first>=0&&last>first)parsed=JSON.parse(raw.slice(first,last+1));else throw new Error('AI yanıtı JSON biçiminde değil');}
-      if(!parsed.analysis)throw new Error('AI yanıtında analiz alanı boş');
-      const recommendations=guardRecommendations(Array.isArray(parsed.recommendations)?parsed.recommendations.slice(0,12):[],market);
-      return {analysis:String(parsed.analysis),recommendations,portfolioNote:String(parsed.portfolio_note||''),model:usedModel,source:usedSource};
-    },900000);
-    const qualityLine='VERİ KALİTESİ · Kontrol: '+dataQuality.checkedAt+' · BIST hissesi: '+(market.bistStocks?.length||0)+'/'+(market.bistMovers?.total||0)+' · ABD hissesi: '+(market.usStocks?.length||0)+'/'+(market.usMovers?.total||0)+'.';
-    return {
-      status:'ok',
-      headline:'BIST ve ABD · AI hisse senedi analizi',
-      text:[result.analysis,result.portfolioNote?'PORTFÖY NOTU · '+result.portfolioNote:'',qualityLine].filter(Boolean).join('\n\n'),
-      recommendations:result.recommendations,
-      source:result.source,model:result.model,updatedAt:new Date().toISOString()
-    };
-  }catch(e){
-    console.warn('[ai] equity analysis failed:',e&&e.message?String(e.message).slice(0,180):'unknown');
-    return buildQuantFallback(market,'Üretken AI şu an yanıt veremedi: '+(e&&e.message?String(e.message).slice(0,140):'AI isteği başarısız'));
-  }
+  // ÜCRETSİZ MOD: Harici üretken AI API çağrısı yapılmaz.
+  // Yalnızca mevcut piyasa verileriyle yerel teknik tarama üretilir.
+  return buildQuantFallback(market,'Ücretsiz mod aktif: ücretli/harici üretken AI çağrısı kapalı.');
 }
 
 let dailyAiRunDate = '';
