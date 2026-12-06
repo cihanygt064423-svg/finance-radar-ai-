@@ -71,9 +71,10 @@ async function yahooStock(symbol) {
     // Gün içindeki tamamlanmamış günlük mumu teknik göstergelere dahil etme.
     const regular=r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
     const nowSeconds=Math.floor(Date.now()/1000);
-    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&Number.isFinite(x.t));
+    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.c)&&x.c>0&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&x.h>=x.l&&x.c>=x.l&&x.c<=x.h&&Number.isFinite(x.t)).sort((a,b)=>a.t-b.t);
+    const uniqueRows=rows.filter((x,i)=>i===0||x.t!==rows[i-1].t);
     const completedRows=regular&&Number.isFinite(regular.start)&&Number.isFinite(regular.end)&&nowSeconds<regular.end
-      ? rows.filter(x=>x.t<regular.start) : rows;
+      ? uniqueRows.filter(x=>x.t<regular.start) : uniqueRows;
     if(completedRows.length<50) throw new Error('Teknik analiz için yetersiz tamamlanmış günlük geçmiş');
     const cs=completedRows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
     // Wilder RSI(14): ilk 14 fiyat değişiminde SMA tohumu, devamında Wilder yumuşatması.
@@ -90,8 +91,12 @@ async function yahooStock(symbol) {
     const vs=completedRows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=completedRows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
     const lastBarTimestamp=completedRows.at(-1).t;
     const currency=r.meta.currency||(String(symbol).endsWith('.IS')?'TRY':'USD');
+    const providerSymbol=String(r.meta.symbol||'').toUpperCase();
+    const quoteType=String(r.meta.quoteType||'').toUpperCase();
+    const providerName=String(r.meta.longName||r.meta.shortName||'');
+    const identityValid=providerSymbol===String(symbol).toUpperCase()&&quoteType==='EQUITY';
     const priceHistory=completedRows.slice(-70).map(x=>({time:new Date(x.t*1000).toISOString(),price:x.c}));
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,quoteType,exchangeName:String(r.meta.exchangeName||''),identityValid,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
@@ -318,7 +323,7 @@ async function safeTurkeyCurrentAccount(){
 
 function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt vermiyor') {
   const make=(rows,side)=>{
-    const scored=(rows||[]).filter(x=>x&&x.ok!==false&&x.recommendationEligible!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)&&freshness(x,120).fresh).map(x=>{
+    const scored=(rows||[]).filter(x=>x&&x.ok!==false&&x.identityValid===true&&x.recommendationEligible!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)&&freshness(x,120).fresh).map(x=>{
       const bullish=[x.price>x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50,x.rsi14>=52&&x.rsi14<=68,x.change5d>0,x.volumeRatio>=1].filter(Boolean).length;
       const bearish=[x.price<x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price<x.sma50,x.rsi14<45,x.change5d<0,x.volumeRatio>=1].filter(Boolean).length;
       return {...x,score:side==='buy'?bullish:bearish};
@@ -373,8 +378,9 @@ function buildDataQuality(market,macro={}) {
   });
   const stockChecks=stocks.map(x=>{
     const f=x&&x.ok&&Number.isFinite(x.price)?freshness(x,120):{fresh:false,ageHours:null,time:null,source:'Veri yok'};
+    const identityVerified=!!(x&&x.identityValid===true);
     const indicators=!!(x&&Number.isFinite(x.sma20)&&Number.isFinite(x.sma50)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.atr14));
-    return {symbol:x&&x.symbol||'?',name:x&&x.name||x&&x.symbol||'Bilinmeyen',available:!!(x&&x.ok&&Number.isFinite(x.price)),fresh:f.fresh,ageHours:f.ageHours,time:f.time,indicators};
+    return {symbol:x&&x.symbol||'?',name:x&&x.name||x&&x.symbol||'Bilinmeyen',providerName:x&&x.providerName||'',providerSymbol:x&&x.providerSymbol||'',quoteType:x&&x.quoteType||'',exchangeName:x&&x.exchangeName||'',identityVerified,available:!!(x&&x.ok&&Number.isFinite(x.price)),fresh:f.fresh,ageHours:f.ageHours,time:f.time,indicators};
   });
   const freshStocks=stockChecks.filter(x=>x.available&&x.fresh).length;
   const indicatorStocks=stockChecks.filter(x=>x.available&&x.indicators).length;
@@ -383,13 +389,16 @@ function buildDataQuality(market,macro={}) {
   const indexRatio=indexKeys.length?availableIndexes/indexKeys.length:0;
   const coverageRatio=stockChecks.length?stockChecks.filter(x=>x.available).length/stockChecks.length:0;
   const indicatorRatio=stockChecks.length?indicatorStocks/stockChecks.length:0;
-  const score=Math.round(100*(coverageRatio*.35+stockRatio*.30+indicatorRatio*.25+indexRatio*.10));
+  const identityVerified=stockChecks.filter(x=>x.identityVerified).length;
+  const identityRatio=stockChecks.length?identityVerified/stockChecks.length:0;
+  const score=Math.round(100*(coverageRatio*.30+stockRatio*.25+indicatorRatio*.20+indexRatio*.10+identityRatio*.15));
   return {checkedAt:new Date().toISOString(),score,status:score>=90?'Yüksek veri kapsamı':score>=70?'Kısmi veri kapsamı':'Düşük veri kapsamı',
     stockCoverage:{available:stockChecks.filter(x=>x.available).length,total:stockChecks.length,fresh:freshStocks,withIndicators:indicatorStocks},
+    identityCoverage:{verified:identityVerified,total:stockChecks.length,unverified:stockChecks.filter(x=>!x.identityVerified).map(x=>({symbol:x.symbol,name:x.name,providerName:x.providerName,providerSymbol:x.providerSymbol,quoteType:x.quoteType,exchangeName:x.exchangeName})).slice(0,30)},
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
     indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,
     externalCrossCheck:{performed:false,note:'Fiyatlar bağımsız ikinci bir piyasa veri sağlayıcısıyla otomatik karşılaştırılmıyor.'},
-    methodology:'Puan; takip evreninde fiyat verisi bulunması (%35), verinin son 120 saatte olması (%30), teknik göstergelerin tamlığı (%25) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. Bu puan veri kapsamı/güncelliğidir; fiyat doğruluğu veya bağımsız doğrulama puanı değildir.'};
+    methodology:'Puan; fiyat verisi kapsamı (%30), son 120 saatte veri bulunması (%25), teknik gösterge tamlığı (%20), Yahoo sembolü ve EQUITY türü eşleşmesi (%15) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. Sembol kontrolü yalnızca Yahoo metadata eşleşmesidir; bağımsız fiyat doğrulaması değildir.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
@@ -406,6 +415,7 @@ function guardRecommendations(recommendations,market) {
   return (recommendations||[]).map(rec=>{
     const match=matchRecommendationData(rec,market);
     if(!match||!match.record||match.record.ok===false) return {...rec,category:'Hisse',action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' Hisse kodu takip evreninde eşleştirilemedi; karar BEKLE olarak düzeltildi.'};
+    if(match.record.identityValid!==true) return {...rec,category:match.category,action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' Veri sağlayıcısının sembol/menkul kıymet türü eşleşmesi doğrulanamadı; karar BEKLE olarak düzeltildi.'};
     if(match.record.recommendationEligible===false) return {...rec,category:match.category,action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' '+match.label+' için özel pazar durumu nedeniyle otomatik AL/SAT üretilmiyor.'};
     const state=freshness(match.record,match.maxHours);
     if(!state.fresh) return {...rec,category:match.category,action:'BEKLE',entry:'belirlenemiyor',target:'belirlenemiyor',stop:'belirlenemiyor',reason:String(rec.reason||'')+' '+match.label+' fiyat verisi güncel değil veya zaman damgası yok; yeni veri gelene kadar işlem yok.'};
