@@ -47,12 +47,18 @@ async function yahoo(symbol) {
     const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=5d&interval=1d';
     const j=await fetchJson(url), r=j.chart && j.chart.result && j.chart.result[0];
     if(!r) throw new Error('Yahoo veri yok');
-    const q=r.indicators.quote[0], closes=(q.close||[]).filter(x=>Number.isFinite(x));
-    const price=Number(r.meta.regularMarketPrice ?? closes.at(-1));
-    if(!Number.isFinite(price)) throw new Error('Fiyat yok');
-    const prev=Number.isFinite(closes.at(-2))?Number(closes.at(-2)):Number(r.meta.previousClose);
-    return {price, change:Number.isFinite(prev)&&prev!==0?(price-prev)/prev*100:null, currency:r.meta.currency||'', time:r.meta.regularMarketTime?new Date(r.meta.regularMarketTime*1000).toISOString():null, source:'Yahoo Finance · gecikmeli/sağlayıcı koşullarına bağlı'};
-  }, 60_000);
+    const q=r.indicators.quote[0], timestamps=r.timestamp||[], closes=q.close||[];
+    const regular=r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
+    const nowSeconds=Math.floor(Date.now()/1000);
+    const rows=closes.map((close,i)=>({close,time:timestamps[i]}))
+      .filter(x=>Number.isFinite(x.close)&&Number.isFinite(x.time));
+    const completed=regular&&Number.isFinite(regular.start)&&Number.isFinite(regular.end)&&nowSeconds<regular.end
+      ? rows.filter(x=>x.time<regular.start) : rows;
+    if(!completed.length) throw new Error('Tamamlanmış günlük endeks kapanışı yok');
+    const last=completed.at(-1), previous=completed.at(-2);
+    const price=last.close, prev=previous&&previous.close;
+    return {price,change:Number.isFinite(prev)&&prev!==0?(price-prev)/prev*100:null,currency:r.meta.currency||'',time:new Date(last.time*1000).toISOString(),source:'Yahoo Finance · tamamlanmış son günlük kapanış (canlı fiyat değildir)'};
+  },60_000);
 }
 async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
 
