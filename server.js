@@ -67,11 +67,11 @@ async function yahooStock(symbol) {
     const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=1y&interval=1d';
     const j=await fetchJson(url),r=j.chart&&j.chart.result&&j.chart.result[0];
     if(!r) throw new Error('Hisse verisi yok');
-    const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[], timestamps=r.timestamp||[];
+    const q=r.indicators.quote[0], opens=q.open||[], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[], timestamps=r.timestamp||[];
     // Gün içindeki tamamlanmamış günlük mumu teknik göstergelere dahil etme.
     const regular=r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
     const nowSeconds=Math.floor(Date.now()/1000);
-    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.c)&&x.c>0&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&x.h>=x.l&&x.c>=x.l&&x.c<=x.h&&Number.isFinite(x.t)).sort((a,b)=>a.t-b.t);
+    const rows=closes.map((c,i)=>({o:opens[i],c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.o)&&x.o>0&&Number.isFinite(x.c)&&x.c>0&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&x.h>=x.l&&x.o>=x.l&&x.o<=x.h&&x.c>=x.l&&x.c<=x.h&&Number.isFinite(x.t)).sort((a,b)=>a.t-b.t);
     const uniqueRows=rows.filter((x,i)=>i===0||x.t!==rows[i-1].t);
     const completedRows=regular&&Number.isFinite(regular.start)&&Number.isFinite(regular.end)&&nowSeconds<regular.end
       ? uniqueRows.filter(x=>x.t<regular.start) : uniqueRows;
@@ -98,7 +98,7 @@ async function yahooStock(symbol) {
     const isBistSymbol=String(symbol).toUpperCase().endsWith('.IS');
     const exchangeValid=isBistSymbol||/^(NMS|NYQ|NASDAQ|NYSE)/i.test(exchangeName);
     const identityValid=providerSymbol===String(symbol).toUpperCase()&&(!quoteType||quoteType==='EQUITY')&&exchangeValid;
-    const priceHistory=completedRows.slice(-250).map(x=>({time:new Date(x.t*1000).toISOString(),price:x.c,high:x.h,low:x.l,volume:Number.isFinite(x.v)?x.v:null}));
+    const priceHistory=completedRows.slice(-250).map(x=>({time:new Date(x.t*1000).toISOString(),open:x.o,price:x.c,high:x.h,low:x.l,volume:Number.isFinite(x.v)?x.v:null}));
     return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,quoteType,exchangeName,exchangeValid,identityValid,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
 }
