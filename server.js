@@ -512,7 +512,7 @@ async function allData() {
     ])
   ]);
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
-  const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
+  const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
   market.usStockChecks=usResults;
   market.bistStocks=bistResults.filter(x=>x&&x.ok).map(x=>{const meta=bistSymbols.find(y=>y.symbol===x.symbol);return {...x,recommendationEligible:meta?meta.recommendationEligible!==false:true,marketStatus:meta&&meta.marketStatus||'normal',marketWarning:meta&&meta.marketWarning||''};});
