@@ -276,7 +276,7 @@ function runHistoricalBacktest(m){
   for(const market of ['BIST','ABD'])for(const h of horizons){
    const train=labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='train');
    const candidates=labStrategies.map(st=>{const rows=train.filter(x=>x.strategy===st.id);return {strategy:st,rows,avg:rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null};}).filter(x=>x.rows.length>=20).sort((a,b)=>b.avg-a.avg);
-   const chosen=candidates[0]||null,test=chosen?labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='test'&&x.strategy.id===chosen.strategy.id):[];
+   const chosen=candidates[0]||null,test=chosen?labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='test'&&x.strategy===chosen.strategy.id):[];
    const avg=rows=>rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null,win=rows=>rows.length?rows.filter(x=>x.win).length/rows.length*100:null;
    const tr=document.createElement('tr'),cells=[market,h+' gün',chosen?chosen.strategy.name:'Yeterli eğitim verisi yok',chosen?String(chosen.rows.length):'—',chosen?(chosen.avg>=0?'+':'')+fmt(chosen.avg,2)+'%':'—',chosen?String(test.length):'—',win(test)===null?'—':fmt(win(test),1)+'%',avg(test)===null?'—':(avg(test)>=0?'+':'')+fmt(avg(test),2)+'%'];
    cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===7&&chosen&&avg(test)!==null)td.className=avg(test)>=0?'sim-positive':'sim-negative';tr.append(td);});labBody.append(tr);
