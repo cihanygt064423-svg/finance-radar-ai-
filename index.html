@@ -63,7 +63,7 @@ function renderAi(ai,market){
    const card=document.createElement('div');card.className='recommendation';
    const top=document.createElement('div');top.className='rec-top';
    const title=document.createElement('b');title.textContent=(company?company+' · ':'')+symbol;
-   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'||r.action==='UZAK DUR'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent=r.action+' · Güven '+(r.confidence??'—')+'/100';
+   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'||r.action==='UZAK DUR'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent=r.action+' · Teknik skor '+(r.confidence??'—')+'/100';
    top.append(title,badge);
    const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Vade: '+(r.horizon||'—')+' · Giriş: '+(r.entry||'—')+' · Hedef: '+(r.target||'—')+' · Stop: '+(r.stop||'—')+'\nGerekçe: '+(r.reason||'—')+' · Risk: '+(r.risk||'—');
    card.append(top,detail);section.append(card);
