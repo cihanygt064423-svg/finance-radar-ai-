@@ -374,7 +374,7 @@ function guardRecommendations(recommendations,market) {
 }
 
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
-  if(!process.env.GEMINI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'Gemini veya OpenRouter API anahtarı tanımlı değil.');
+  if(!process.env.OPENAI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'OPENAI_API_KEY veya OPENROUTER_API_KEY tanımlı değil.');
   const dataQuality=buildDataQuality(market,{});
   const rankedBist=rankStocksForAi(market.bistStocks,10);
   const rankedUs=rankStocksForAi(market.usStocks,10);
@@ -388,7 +388,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     summary:String(n.translatedSummary||n.summary||'').slice(0,240),
     source:n.source,published:n.published,link:n.link
   }));
-  const systemPrompt='Sen Finance Radar AI adlı yalnızca Türkiye ve ABD hisse senetlerine odaklanan kıdemli hisse araştırma analistisin. Döviz, emtia, kripto, tahvil veya başka varlıklar hakkında yorum yapma. SADECE sana verilen BIST ve ABD hisse verilerini ve hisse haberlerini kullan; veri, fiyat, tarih, hedef veya destek/direnç uydurma. Önce veri kalitesini ve son işlem zamanını kontrol et. BIST hisseleri .IS uzantılıdır; diğer semboller ABD hisseleridir. Her iki piyasayı ayrı değerlendir. Teknik analizde fiyatın SMA20/SMA50 konumu, RSI14, 5 günlük momentum, ATR14, 20 günlük tepe/dip ve hacim oranını birlikte kullan. Hisse haberlerini yalnızca verilen başlık ve özetlerden değerlendir; haberin tarihini dikkate al. Tek günlük değişim tek başına karar nedeni olamaz. Aşırı alımda kovalamayı, düşüşte otomatik ucuz varsayımını yapma. Karar seçenekleri AL, KADEMELİ AL, SAT, BEKLE, UZAK DUR. SAT mevcut uzun pozisyonu azalt/çık anlamındadır; açığa satış veya kaldıraç önerme. Yalnızca yeterli ve güncel veri varsa AL/KADEMELİ AL veya SAT üret; veri yetersiz/eskiyse BEKLE. Her öneride 1-4 hafta veya 1-3 ay vade, 0-100 güven, giriş/hedef/zarar-kes-geçersizlik seviyeleri ve kısa gerekçe/risk ver. Seviyeler mevcut OHLCV verisinden makul biçimde hesaplanamıyorsa belirlenemiyor yaz. En fazla 12 hisse öner; BIST ve ABD arasında fırsat kalitesine göre dağıt. Her iki piyasada fırsat yoksa bunu açıkça söyle ve BEKLE öner. Portföy ve risk profilini bilmediğini belirt; kesin kazanç vaadi verme. SADECE geçerli JSON döndür: {"analysis":"Bugünkü BIST ve ABD hisse görünümü; veri kalitesi, öne çıkan sektör/tema ve genel yaklaşım","recommendations":[{"asset":"tam hisse kodu (BIST kodu veya ABD sembolü)","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı gerekçe","risk":"ana risk"}],"portfolio_note":"pozisyon büyüklüğü ve portföy bilinmediğine dair kısa not"}.';
+  const systemPrompt='Sen Finance Radar AI adlı yalnızca Türkiye ve ABD hisse senetlerine odaklanan kıdemli, temkinli ve bağımsız hisse araştırma analistisin. Yalnızca sana verilen hisse verilerini ve haberleri kullan; fiyat, tarih, hedef, destek/direnç veya haber uydurma. BIST ve ABD piyasalarını kesinlikle ayrı analiz et ve önerileri birbirine karıştırma. BIST sembolleri .IS uzantılıdır; diğer semboller ABD hisseleridir.\n\nHer piyasa için ayrı ayrı mümkünse en az 3 AL/KADEMELİ AL adayı ve en az 3 SAT adayı seç; toplamda hedef 12 öneridir. Ancak yeterli veri veya gerçek sinyal yoksa sayıyı doldurmak için zorlama: daha az öneri ver ve nedenini analiz metninde açıkla. SAT mevcut uzun pozisyonu azaltma/çıkış anlamındadır; açığa satış veya kaldıraç önerme. BEKLE ve UZAK DUR kararlarını gerektiğinde kullan.\n\nHer hisseyi kendi piyasası içinde değerlendir. Teknik analizde fiyatın SMA20/SMA50 konumu, RSI14, 5 günlük momentum, ATR14, 20 günlük tepe/dip ve hacim oranını birlikte kullan. Tek günlük değişim tek başına karar nedeni olamaz. Hisse haberlerini yalnızca verilen başlık/özetlerden değerlendir; tarihini ve ilgili hisseyle bağlantısını kontrol et. Haberin hangi piyasaya ait olduğu belirsizse belirli bir hisseye bağlama.\n\nHer öneride vade (1-4 hafta veya 1-3 ay), 0-100 güven, giriş bölgesi, hedef, zarar-kes/geçersizlik seviyesi, gerekçe ve ana risk belirt. Seviyeler verilen OHLCV verisinden makul biçimde hesaplanamıyorsa belirlenemiyor yaz; sahte kesinlik üretme. Veri zaman damgası yoksa veya bayatsa işlem önerme, BEKLE olarak işaretle. Önce veri kalitesini ve son işlem zamanını değerlendir. Her iki piyasada fırsat yoksa bunu açıkça söyle. Portföyü ve risk profilini bilmediğini belirt; kesin kazanç vaadi verme.\n\nSADECE geçerli JSON döndür: {"analysis":"Önce BIST görünümü ve fırsatları, sonra ABD görünümü ve fırsatları; her piyasa için veri kalitesi, öne çıkan sektör/tema, alım-satım yaklaşımı ve yeterli aday yoksa nedeni","recommendations":[{"asset":"tam hisse kodu (BIST kodu veya ABD sembolü)","action":"AL|KADEMELİ AL|SAT|BEKLE|UZAK DUR","horizon":"1-4 hafta veya 1-3 ay","confidence":0,"entry":"giriş bölgesi veya belirlenemiyor","target":"hedef veya belirlenemiyor","stop":"zarar-kes/geçersizlik veya belirlenemiyor","reason":"veriye dayalı gerekçe","risk":"ana risk"}],"portfolio_note":"pozisyon büyüklüğü ve portföy bilinmediğine dair kısa not"}. Öneri dizisini BIST ve ABD olarak ayrı kümeler halinde sırala; her varlığın kodu hangi kümeye ait olduğunu açıkça göstermelidir.';
   const userPayload={
     asOf:new Date().toISOString(),
     scope:'Yalnızca BIST ve ABD hisse senetleri',
@@ -411,23 +411,20 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   try {
     const result=await cached('ai:equity-decision-analysis',async()=>{
       let content='',usedModel='',usedSource='',lastError='AI sağlayıcısı içerik döndürmedi';
-      if(process.env.GEMINI_API_KEY){
+      if(process.env.OPENAI_API_KEY){
         try{
+          const model=process.env.OPENAI_MODEL||'gpt-4.1-mini';
           const startedAt=Date.now();
-          const requestBody={
-            systemInstruction:{parts:[{text:systemPrompt}]},
-            contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:2200,thinkingConfig:{thinkingLevel:'LOW'},responseMimeType:'application/json',responseJsonSchema:{type:'OBJECT',properties:{analysis:{type:'STRING'},recommendations:{type:'ARRAY',items:{type:'OBJECT',properties:{asset:{type:'STRING'},action:{type:'STRING',enum:['AL','KADEMELİ AL','SAT','BEKLE','UZAK DUR']},horizon:{type:'STRING'},confidence:{type:'NUMBER'},entry:{type:'STRING'},target:{type:'STRING'},stop:{type:'STRING'},reason:{type:'STRING'},risk:{type:'STRING'}},required:['asset','action','horizon','confidence','entry','target','stop','reason','risk']}},portfolio_note:{type:'STRING'}},required:['analysis','recommendations','portfolio_note']}}
-          };
-          console.log('[ai] equity Gemini request started: '+Buffer.byteLength(JSON.stringify(requestBody))+' bytes');
-          const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},90000);
-          const candidate=response.candidates&&response.candidates[0];
-          if(candidate&&candidate.finishReason&&candidate.finishReason!=='STOP') throw new Error('Gemini yanıtı tamamlanmadı: '+candidate.finishReason);
-          content=(candidate&&candidate.content&&candidate.content.parts||[]).map(x=>x.text||'').join('').trim();
-          console.log('[ai] equity Gemini response received in '+(Date.now()-startedAt)+'ms');
-          if(content){usedModel='gemini-3.8-flash';usedSource='Google Gemini API · ücretsiz katman';}
-          else lastError='Gemini boş yanıt döndürdü';
-        }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] equity Gemini failed:',String(err&&err.message||err).slice(0,180));}
+          const response=await fetchJsonPost('https://api.openai.com/v1/chat/completions',{
+            model,temperature:0.15,max_tokens:3500,response_format:{type:'json_object'},
+            messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify(userPayload)}]
+          },{'Authorization':'Bearer '+process.env.OPENAI_API_KEY},60000);
+          const choice=response&&response.choices&&response.choices[0];
+          content=String(choice&&choice.message&&choice.message.content||'').trim();
+          console.log('[ai] OpenAI '+model+' response received in '+(Date.now()-startedAt)+'ms; chars='+content.length);
+          if(content){usedModel=response.model||model;usedSource='OpenAI API';}
+          else lastError='OpenAI boş yanıt döndürdü';
+        }catch(err){lastError='OpenAI: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] OpenAI failed:',String(err&&err.message||err).slice(0,180));}
       }
       if(!content&&process.env.OPENROUTER_API_KEY){
         const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free'];
@@ -469,9 +466,10 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
 }
 
 let dailyAiRunDate = '';
+let dailyAiAttemptDate = '';
 let dailyAiRunning = false;
 let dailyAiLastAttemptAt = 0;
-const DAILY_AI_RETRY_MS = 20 * 60 * 1000;
+const DAILY_AI_RETRY_MS = 0;
 function istanbulDateParts(date=new Date()) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   return Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -479,10 +477,9 @@ function istanbulDateParts(date=new Date()) {
 async function maybeRunDailyAi(market,macro,news,analysis) {
   const now=istanbulDateParts();
   const today=now.year+'-'+now.month+'-'+now.day;
-  if(Number(now.hour)<12 || dailyAiRunDate===today || dailyAiRunning) return;
-  const retryIn=DAILY_AI_RETRY_MS-(Date.now()-dailyAiLastAttemptAt);
-  if(dailyAiLastAttemptAt && retryIn>0) return;
+  if(Number(now.hour)<12 || dailyAiAttemptDate===today || dailyAiRunning) return;
   dailyAiRunning=true;
+  dailyAiAttemptDate=today;
   dailyAiLastAttemptAt=Date.now();
   // Keep the last successful report visible while a new attempt runs.
   if(!lastSuccessfulAiAnalysis && (!latestAiAnalysis || latestAiAnalysis.status==='pending')) {
@@ -512,12 +509,6 @@ async function maybeRunDailyAi(market,macro,news,analysis) {
     console.warn('[ai] daily analysis failed for '+today+': '+String(err&&err.message||err).slice(0,160));
   } finally {
     dailyAiRunning=false;
-    if(!succeeded) {
-      console.log('[ai] next retry scheduled in 20 minutes for '+today);
-      setTimeout(()=>{
-        if(dashboardData&&dashboardData.market) maybeRunDailyAi(dashboardData.market,dashboardData.macro||{},dashboardData.news||[],dashboardData.analysis||{});
-      },DAILY_AI_RETRY_MS).unref?.();
-    }
   }
 }
 function scheduleDailyAiCheck() {
