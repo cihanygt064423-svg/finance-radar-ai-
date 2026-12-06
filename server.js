@@ -68,8 +68,8 @@ async function yahooStock(symbol) {
     const rsi=loss===0?100:100-100/(1+gain/loss);
     const trs=rows.slice(-14).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-rows.slice(-15)[i].c),Math.abs(x.l-rows.slice(-15)[i].c)));
     const atr=trs.reduce((a,b)=>a+b,0)/trs.length,vs=rows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=rows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
-    const lastBarTimestamp=Number.isFinite(Number(timestamps.at(-1)))?Number(timestamps.at(-1)):Number(r.meta.regularMarketTime);
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · günlük OHLCV · son işlem günü',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:Number.isFinite(lastBarTimestamp)?new Date(lastBarTimestamp*1000).toISOString():null};
+    const lastTradeTimestamp=Number(r.meta.regularMarketTime);
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · günlük OHLCV · son işlem günü',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:Number.isFinite(lastTradeTimestamp)?new Date(lastTradeTimestamp*1000).toISOString():null};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
@@ -160,6 +160,7 @@ async function fred(id) {
   }
   const frequency=id==='A191RL1Q225SBEA'?'quarterly':(['DGS10','T10Y2Y'].includes(id)?'daily':id==='ICSA'?'weekly':'monthly');
   if(id==='A191RL1Q225SBEA') return {value,date,frequency,source:'FRED / BEA · ABD reel GSYH çeyreklik büyüme, yıllıklandırılmış'};
+  if(id==='ICSA') return {value:value/1000,date,frequency:'weekly',source:'FRED / U.S. Department of Labor · ABD ilk işsizlik maaşı başvuruları (bin kişi)'};
   return {value,date,frequency,source:'FRED · ABD resmî ekonomik veri serisi'};
 }
 async function safeFred(id) { try{return {ok:true,...await cached('fred:'+id,()=>fred(id),3600000),retrievedAt:new Date().toISOString()};}catch(e){console.warn('[macro] FRED '+id+' failed:',String(e&&e.message||e).slice(0,140));return {ok:false,error:'FRED serisi alınamadı: '+id};} }
