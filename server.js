@@ -411,6 +411,50 @@ async function getAiAnalysis(market,macro,news,ruleBased) {
     return buildQuantFallback(market,'Üretken AI şu an yanıt veremedi: '+(e&&e.message?String(e.message).slice(0,140):'AI isteği başarısız'));
   }
 }
+
+let dailyAiRunDate = '';
+let dailyAiRunning = false;
+function istanbulDateParts(date=new Date()) {
+  const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
+  return Object.fromEntries(parts.map(p=>[p.type,p.value]));
+}
+async function maybeRunDailyAi(market,macro,news,analysis) {
+  const now=istanbulDateParts();
+  const today=now.year+'-'+now.month+'-'+now.day;
+  if(Number(now.hour)<12 || dailyAiRunDate===today || dailyAiRunning) return;
+  dailyAiRunDate=today;
+  dailyAiRunning=true;
+  latestAiAnalysis={status:'pending',headline:'Günün AI analizi hazırlanıyor',text:'AI değerlendirmesi Türkiye saatiyle 12.00 sonrasında günde bir kez hazırlanır.'};
+  if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
+  console.log('[ai] daily analysis started for '+today+' (Europe/Istanbul)');
+  try {
+    const ai=await getAiAnalysis(market,macro,news,analysis);
+    latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'12:00 Europe/Istanbul'};
+    if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
+    console.log('[ai] daily analysis finished for '+today+'; status='+(ai.status||'unknown'));
+  } catch(err) {
+    latestAiAnalysis=buildQuantFallback(market,'Günlük AI denemesi başarısız: '+String(err&&err.message||err).slice(0,120));
+    latestAiAnalysis.analysisDate=today;
+    if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
+    console.warn('[ai] daily analysis failed for '+today+': '+String(err&&err.message||err).slice(0,160));
+  } finally { dailyAiRunning=false; }
+}
+function scheduleDailyAiCheck() {
+  const now=new Date();
+  const parts=istanbulDateParts(now);
+  const next=new Date(now.getTime());
+  const alreadyNoon=Number(parts.hour)>=12;
+  const addDays=alreadyNoon?1:0;
+  const targetDate=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day)+addDays,9,0,0));
+  const delay=Math.max(1000,targetDate.getTime()-now.getTime());
+  setTimeout(()=>{
+    if(dashboardData&&dashboardData.market&&dashboardData.macro) {
+      maybeRunDailyAi(dashboardData.market,dashboardData.macro,dashboardData.news||[],dashboardData.analysis||{});
+    }
+    scheduleDailyAiCheck();
+  },Math.min(delay,2147480000)).unref?.();
+}
+
 async function allData() {
   const symbols={
     bist100:'XU100.IS', gold:'GC=F', silver:'SI=F', copper:'HG=F', brent:'BZ=F', wti:'CL=F', natgas:'NG=F',
@@ -477,10 +521,10 @@ async function allData() {
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
   const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
-  mapLimit(news,3,translateNewsItem).then(translatedNews=>{
+  mapLimit(news,3,translateNewsItem).then(async translatedNews=>{
     if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
-    return getAiAnalysis(market,macro,translatedNews,analysis);
-  }).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[news/ai] background task failed:',String(err&&err.message||err).slice(0,140)));
+    await maybeRunDailyAi(market,macro,translatedNews,analysis);
+  }).catch(err=>console.warn('[news/ai] background task failed:',String(err&&err.message||err).slice(0,140)));
   return {updatedAt:new Date().toISOString(),market,news:pendingNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:pendingNews.length?'ok':'unavailable'};
 }
 let calendarCache={at:0,value:null};
@@ -607,4 +651,4 @@ const server=http.createServer(async(req,res)=>{
   const filePath=path.join(__dirname,'public',file);
   fs.readFile(filePath,(err,body)=>{if(err){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream'});res.end(body);});
 });
-server.listen(PORT,'0.0.0.0',()=>{console.log('Finance Radar listening on '+PORT);refreshDashboard();});
+server.listen(PORT,'0.0.0.0',()=>{console.log('Finance Radar listening on '+PORT);scheduleDailyAiCheck();refreshDashboard();});
