@@ -493,7 +493,7 @@ async function allData() {
 
   const [indexResults,bistResults,usResults,newsResults]=await Promise.all([
     mapLimit(keys,3,k=>safeYahoo(symbols[k])),
-    mapLimit(bistSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
+    mapLimit(bistSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name,recommendationEligible:x.recommendationEligible,marketStatus:x.marketStatus,marketWarning:x.marketWarning})),
     mapLimit(usSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
     Promise.allSettled([
       cached('rss:bloomberght-equity',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT'),300000),
