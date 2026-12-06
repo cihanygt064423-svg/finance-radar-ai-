@@ -62,17 +62,30 @@ async function yahooStock(symbol) {
     const j=await fetchJson(url),r=j.chart&&j.chart.result&&j.chart.result[0];
     if(!r) throw new Error('Hisse verisi yok');
     const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[], timestamps=r.timestamp||[];
-    // Fiyatın tarihi, Yahoo meta.regularMarketTime değil, kullandığımız son günlük mumun timestamp'idir.
+    // Gün içindeki tamamlanmamış günlük mumu teknik göstergelere dahil etme.
+    const regular=r.meta.currentTradingPeriod&&r.meta.currentTradingPeriod.regular;
+    const nowSeconds=Math.floor(Date.now()/1000);
     const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&Number.isFinite(x.t));
-    if(rows.length<22) throw new Error('Teknik analiz için yetersiz geçmiş');
-    const cs=rows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
-    const diffs=cs.slice(1).map((v,i)=>v-cs[i]),tail=diffs.slice(-14),gain=tail.reduce((a,v)=>a+Math.max(v,0),0)/14,loss=tail.reduce((a,v)=>a+Math.max(-v,0),0)/14;
-    const rsi=loss===0?100:100-100/(1+gain/loss);
-    const trs=rows.slice(-14).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-rows.slice(-15)[i].c),Math.abs(x.l-rows.slice(-15)[i].c)));
-    const atr=trs.reduce((a,b)=>a+b,0)/trs.length,vs=rows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=rows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
-    const lastBarTimestamp=rows.at(-1).t;
+    const completedRows=regular&&Number.isFinite(regular.start)&&Number.isFinite(regular.end)&&nowSeconds<regular.end
+      ? rows.filter(x=>x.t<regular.start) : rows;
+    if(completedRows.length<50) throw new Error('Teknik analiz için yetersiz tamamlanmış günlük geçmiş');
+    const cs=completedRows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
+    // Wilder RSI(14): ilk 14 fiyat değişiminde SMA tohumu, devamında Wilder yumuşatması.
+    const diffs=cs.slice(1).map((v,i)=>v-cs[i]);
+    const gains=diffs.map(v=>Math.max(v,0)),losses=diffs.map(v=>Math.max(-v,0));
+    let avgGain=gains.slice(0,14).reduce((a,b)=>a+b,0)/14;
+    let avgLoss=losses.slice(0,14).reduce((a,b)=>a+b,0)/14;
+    for(let i=14;i<gains.length;i++){avgGain=((avgGain*13)+gains[i])/14;avgLoss=((avgLoss*13)+losses[i])/14;}
+    const rsi=avgGain===0&&avgLoss===0?50:avgLoss===0?100:100-100/(1+avgGain/avgLoss);
+    // Wilder ATR(14), aynı RMA yumuşatma yöntemi.
+    const trs=completedRows.slice(1).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-completedRows[i].c),Math.abs(x.l-completedRows[i].c)));
+    let atr=trs.slice(0,14).reduce((a,b)=>a+b,0)/14;
+    for(let i=14;i<trs.length;i++)atr=((atr*13)+trs[i])/14;
+    const vs=completedRows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=completedRows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
+    const lastBarTimestamp=completedRows.at(-1).t;
     const currency=r.meta.currency||(String(symbol).endsWith('.IS')?'TRY':'USD');
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · son mevcut günlük mum kapanışı (canlı fiyat değildir)',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString()};
+    const priceHistory=completedRows.slice(-70).map(x=>({time:new Date(x.t*1000).toISOString(),price:x.c}));
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
