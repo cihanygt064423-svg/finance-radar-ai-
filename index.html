@@ -15,7 +15,7 @@
 </head>
 <body><main class="wrap">
 <header class="top"><div class="brand"><div class="logo">FR</div><div><h1>FINANCE RADAR AI</h1><div class="sub">Türkiye ve ABD hisse senedi istihbaratı</div></div></div><div class="status">● BIST · NYSE · Nasdaq</div></header>
-<section class="hero"><div class="eyebrow">Equity intelligence</div><h2>Hisse verisini gerekçeli karara dönüştür.</h2><p>Yalnızca Türkiye ve ABD hisseleri. Fiyat, hacim, teknik görünüm, hisse haberleri ve günlük teknik değerlendirme tek ekranda.</p></section>
+<section class="hero"><div class="eyebrow">Equity intelligence</div><h2>Hisse verisini gerekçeli karara dönüştür.</h2><p>Yalnızca Türkiye ve ABD hisseleri. Fiyat, hacim, teknik görünüm, piyasa haberleri ve günlük teknik değerlendirme tek ekranda.</p></section>
 <section class="grid">
 <article class="card ai span-12"><div class="head"><h3>Günlük teknik karar masası</h3><span class="tag" id="ai-status">Ücretsiz teknik tarama · AI değil</span></div><div id="ai-headline" class="metric" style="font-size:15px">BIST ve ABD hisseleri analiz ediliyor</div><div id="ai-text" class="placeholder ai-summary">Günlük hisse analizi hazırlanıyor.</div><div id="ai-meta" class="placeholder">Ücretsiz teknik tarama · günlük kapanış verisi</div><div id="data-quality" class="placeholder">Veri kalitesi hesaplanıyor…</div><div id="ai-recommendations"></div></article>
 <article class="card span-4"><div class="head"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div id="bist100" class="metric">—</div><div id="bist100-meta" class="placeholder">Veri bekleniyor</div></article>
@@ -41,7 +41,7 @@ function renderAi(ai,market){
  ai=ai||{};market=market||{};
  const status=ai.status==='ok'?'Üretken AI raporu':ai.status==='fallback'?'Ücretsiz kural tabanlı teknik tarama · AI değil':ai.status==='cached'?'Önbellekteki eski AI raporu':ai.status==='stale'?'Eski AI raporu · güncel değil':'Teknik tarama hazırlanıyor';
  put('ai-status',status);put('ai-headline',ai.headline||'Günlük teknik tarama hazırlanıyor');put('ai-text',ai.text||ai.error||'Günlük rapor henüz oluşmadı.');
- put('ai-meta',(ai.source||'Teknik tarama kaynağı bekleniyor')+' · '+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString('tr-TR'):'rapor zamanı bekleniyor')+(ai.lastAttemptError?' · Son hata: '+ai.lastAttemptError:''));
+ put('ai-meta',(ai.source||'Teknik tarama kaynağı bekleniyor')+' · '+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString('tr-TR'):'rapor zamanı bekleniyor')+' · Teknik skor, 5 teknik koşula dayalıdır; başarı olasılığı değildir.'+(ai.lastAttemptError?' · Son hata: '+ai.lastAttemptError:''));
  const el=document.getElementById('ai-recommendations');el.innerHTML='';
  const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
  const groups=[{key:'BIST',label:'TÜRKİYE · BIST'},{key:'ABD',label:'ABD · NYSE / NASDAQ'}];
