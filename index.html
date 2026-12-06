@@ -256,8 +256,8 @@ function runHistoricalBacktest(m){
    tbody.append(tr);
   }
  }
- const signals=results.length/4;
- put('backtest-note','Test kapsamı: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse · '+Math.round(signals)+' tarihsel sinyal-vade gözlemi · 0,1% giriş + 0,1% çıkış varsayımsal maliyet düşülmüştür. Sinyaller her hisse için koşul oluştuğu her gün üretilir; bu nedenle sonuçlar portföy getirisi değil, sinyal bazlı tarihsel yönsel performanstır. SAT sonuçları teorik ters yön getirisi olarak hesaplanır.');
+ const signals=results.length;
+ put('backtest-note','Test kapsamı: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse · '+signals+' sonuçlanan sinyal-vade gözlemi · 0,1% giriş + 0,1% çıkış varsayımsal maliyet düşülmüştür. Sinyaller her hisse için koşul oluştuğu her gün üretilir; bu nedenle sonuçlar portföy getirisi değil, sinyal bazlı tarihsel yönsel performanstır. SAT sonuçları teorik ters yön getirisi olarak hesaplanır.');
 }
 
 </script></body></html>
