@@ -358,24 +358,30 @@ function freshness(record,maxHours) {
   const age=ageHours(record&&record.time);
   return {fresh:age>=-1&&age<=maxHours,ageHours:Number.isFinite(age)?Math.max(0,Math.round(age)):null,time:record&&record.time||null,source:record&&record.source||'Kaynak belirtilmemiş'};
 }
-function buildDataQuality(market,macro) {
-  const checks=[];
-  const add=(label,record,maxHours)=>{if(record&&record.ok&&Number.isFinite(record.price)){const f=freshness(record,maxHours);checks.push({label,...f});}};
-  for(const [key,label] of [['bist100','BIST 100'],['sp500','S&P 500'],['nasdaq','Nasdaq'],['vix','VIX'],['gold','COMEX ons altın vadeli'],['silver','Gümüş'],['brent','Brent'],['btc','Bitcoin'],['dxy','DXY']]) add(label,market[key],key==='btc'?36:120);
-  add('USD/TRY',market.usdtry,120); add('EUR/TRY',market.eurtry,120);
+function buildDataQuality(market,macro={}) {
   const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
-  const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,String(x.symbol||'').endsWith('.IS')?72:120)}));
-  const stale=[...checks.filter(x=>!x.fresh),...stockTimes.filter(x=>!x.fresh)];
-  const macroChecks=[];
-  for(const [key,label,maxHours] of [['turkeyInflation','Türkiye TÜFE',2400],['turkeyGdp','Türkiye GSYH',4800],['turkeyUnemployment','Türkiye işsizlik',2400],['turkeyIndustrialProduction','Türkiye sanayi üretimi',2400],['turkeyCurrentAccount','Türkiye cari denge',2400],['turkeyReserves','Türkiye resmî rezerv varlıkları',2400],['turkeyHousing','Türkiye konut fiyat endeksi',2400],['turkeyDepositRate','Türkiye TL mevduat faizi',2400],['turkeyTlref','Türkiye TLREF',240],['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000]]) {
-    const x=macro[key]; if(x&&x.ok&&x.date) {
-      const date=/^\d{4}-\d{2}$/.test(x.date)?x.date+'-15':/^\d{4}-Q[1-4]$/.test(x.date)?x.date.slice(0,4)+'-'+String((Number(x.date.slice(-1))-1)*3+2).padStart(2,'0')+'-15':/^\d{4}$/.test(x.date)?x.date+'-07-01':x.date;
-      const age=ageHours(date+'T12:00:00Z');
-      macroChecks.push({label,date:x.date,source:x.source,ageDays:Number.isFinite(age)?Math.max(0,Math.round(age/24)):null,fresh:age>=-24&&age<=maxHours});
-    }
-  }
-  const staleMacro=macroChecks.filter(x=>!x.fresh);
-  return {checkedAt:new Date().toISOString(),market:checks,stockCoverage:{available:stocks.filter(x=>x&&x.ok).length,total:stocks.length},staleCount:stale.length,staleLabels:stale.slice(0,12).map(x=>x.label),macro:macroChecks,staleMacro:staleMacro.map(x=>x.label)};
+  const indexKeys=['bist100','sp500','nasdaq'];
+  const indexes=indexKeys.map(key=>{
+    const x=market[key],f=x&&x.ok&&Number.isFinite(x.price)?freshness(x,120):{fresh:false,ageHours:null,time:null,source:'Veri yok'};
+    return {label:key,available:!!(x&&x.ok&&Number.isFinite(x.price)),...f};
+  });
+  const stockChecks=stocks.map(x=>{
+    const f=x&&x.ok&&Number.isFinite(x.price)?freshness(x,120):{fresh:false,ageHours:null,time:null,source:'Veri yok'};
+    const indicators=!!(x&&Number.isFinite(x.sma20)&&Number.isFinite(x.sma50)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.atr14));
+    return {symbol:x&&x.symbol||'?',name:x&&x.name||x&&x.symbol||'Bilinmeyen',available:!!(x&&x.ok&&Number.isFinite(x.price)),fresh:f.fresh,ageHours:f.ageHours,time:f.time,indicators};
+  });
+  const freshStocks=stockChecks.filter(x=>x.available&&x.fresh).length;
+  const indicatorStocks=stockChecks.filter(x=>x.available&&x.indicators).length;
+  const availableIndexes=indexes.filter(x=>x.available&&x.fresh).length;
+  const stockRatio=stockChecks.length?freshStocks/stockChecks.length:0;
+  const indexRatio=indexKeys.length?availableIndexes/indexKeys.length:0;
+  const score=Math.round(100*(stockRatio*.75+indexRatio*.25));
+  return {checkedAt:new Date().toISOString(),score,status:score>=90?'Yüksek veri erişimi':score>=70?'Kısmi veri erişimi':'Düşük veri erişimi',
+    stockCoverage:{available:stockChecks.filter(x=>x.available).length,total:stockChecks.length,fresh:freshStocks,withIndicators:indicatorStocks},
+    indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
+    indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,
+    externalCrossCheck:{performed:false,note:'Fiyatlar bağımsız ikinci bir piyasa veri sağlayıcısıyla otomatik karşılaştırılmıyor.'},
+    methodology:'Puan; takip evrenindeki hisselerin fiyat verisinin bulunması ve son 120 saat içinde olması (%75), üç ana endeksin verisinin bulunması ve güncelliği (%25) üzerinden hesaplanır. Bağımsız fiyat doğrulaması değildir.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
@@ -504,7 +510,8 @@ async function allData() {
     if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
     await maybeRunDailyAi(market,{},translatedNews,analysis);
   }).catch(err=>console.warn('[news/ai] equity background task failed:',String(err&&err.message||err).slice(0,140)));
-  return {updatedAt:new Date().toISOString(),market,news:pendingNews,analysis,aiAnalysis:latestAiAnalysis,newsStatus:pendingNews.length?'ok':'unavailable'};
+  latestAiAnalysis=buildQuantFallback(market,'Ücretsiz mod: üretken AI kullanılmıyor; sonuçlar yalnızca Yahoo Finance günlük verilerinden hesaplanan teknik kurallardır.');
+  return {updatedAt:new Date().toISOString(),market,news:pendingNews,analysis,aiAnalysis:latestAiAnalysis,dataQuality:buildDataQuality(market,{}),newsStatus:pendingNews.length?'ok':'unavailable'};
 }
 
 let calendarCache={at:0,value:null};
