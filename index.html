@@ -27,7 +27,7 @@
 <article class="card span-6"><div class="head"><h3>ABD · Günün düşenleri</h3><span class="tag">Son işlem günü</span></div><div id="us-losers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
 <article class="card span-12"><div class="head"><h3>Hisse tarayıcı · seçili takip evreni</h3><span class="tag">102 BIST + 100 ABD · tüm piyasa listesi değildir</span></div><div class="tools"><input id="stock-search" placeholder="Hisse kodu veya şirket adı ara"><select id="stock-market"><option value="all">Türkiye + ABD</option><option value="bist">Yalnızca BIST</option><option value="us">Yalnızca ABD</option></select><select id="stock-sort"><option value="change">Günlük değişim</option><option value="change5">5 günlük değişim</option><option value="rsi">RSI</option><option value="volume">Hacim oranı</option><option value="name">Şirket adı</option></select></div><div class="muted" id="stock-count">Hisse verileri yükleniyor</div><div class="tablewrap"><table><thead><tr><th>Hisse</th><th>Son fiyat</th><th>Günlük</th><th>5 gün</th><th>RSI 14</th><th>SMA 20</th><th>SMA 50</th><th>Hacim / ort.</th><th>Son işlem zamanı</th><th>Pazar / tedbir</th></tr></thead><tbody id="stock-table"><tr><td colspan="10">Veriler yükleniyor</td></tr></tbody></table></div></article>
 <article class="card span-12" id="simulation-card"><div class="head"><h3>100.000 TL ile yatırım yapılsaydı ne olurdu?</h3><span class="tag">Sanal portföy · BIST</span></div><div class="placeholder">Bugünkü teknik sinyallerle oluşturulan örnek portföyün performansı izlenir. Gerçek emir gönderilmez.</div><div class="sim-kpis"><div class="sim-kpi"><small>Başlangıç sermayesi</small><b>100.000 TL</b></div><div class="sim-kpi"><small>Bugünkü portföy değeri</small><b id="sim-value">—</b></div><div class="sim-kpi"><small>Net kâr / zarar</small><b id="sim-pnl">—</b></div><div class="sim-kpi"><small>Getiri</small><b id="sim-return">—</b></div></div><div class="sim-controls"><div class="muted" id="sim-status">Portföy hazırlanıyor…</div><button class="sim-button" id="sim-reset" type="button">Bugünkü sinyallerle yeniden başlat</button></div><div class="sim-table"><table><thead><tr><th>Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Pozisyon değeri</th><th>K/Z</th></tr></thead><tbody id="sim-positions"><tr><td colspan="6">Veri bekleniyor</td></tr></tbody></table></div><div class="sim-note" id="sim-note">Kural: BIST hisselerinde 5 teknik koşuldan en az 4'ünü sağlayan en güçlü 5 AL adayı seçilir. Hisse başına en fazla 16.000 TL ayrılır; en az %20 nakit tutulur. İşlem başına varsayımsal %0,1 komisyon düşülür. Temettü, vergi ve kayma dahil değildir. Fiyatlar gecikmeli günlük kapanış olabilir. Portföy bu tarayıcıda saklanır; gerçek yatırım veya geriye dönük test değildir.</div></article>
-<article class="card span-12" id="signal-tracker"><div class="head"><h3>AL / SAT sinyal performansı</h3><span class="tag">1 · 5 · 20 · 60 işlem günü</span></div><div class="placeholder">Her AL / SAT sinyali, verinin geldiği kapanış fiyatıyla kaydedilir. Sonraki 1, 5, 20 ve 60 işlem günündeki fiyat değişimi ölçülür. BIST ve ABD sonuçları ayrı izlenir.</div><div class="signal-summary"><div class="signal-stat"><small>İzlenen sinyal</small><b id="sig-total">0</b></div><div class="signal-stat"><small>1 gün başarı</small><b id="sig-1d">—</b></div><div class="signal-stat"><small>5 gün başarı</small><b id="sig-5d">—</b></div><div class="signal-stat"><small>20 gün başarı</small><b id="sig-20d">—</b></div><div class="signal-stat"><small>60 gün başarı</small><b id="sig-60d">—</b></div><div class="signal-stat"><small>BIST · 20 gün başarı</small><b id="sig-bist-20d">—</b></div><div class="signal-stat"><small>ABD · 20 gün başarı</small><b id="sig-us-20d">—</b></div><div class="signal-stat"><small>20 gün ort. yönsel getiri</small><b id="sig-avg-20d">—</b></div></div><div class="signal-actions"><div class="muted" id="sig-status">Henüz sinyal kaydı yok.</div><button class="sim-button" id="sig-clear" type="button">Sinyal geçmişini sıfırla</button></div><div class="signal-table"><table><thead><tr><th>Sinyal tarihi</th><th>Piyasa</th><th>Hisse</th><th>Karar</th><th>Başlangıç</th><th>1 gün</th><th>5 gün</th><th>20 gün</th><th>60 gün</th></tr></thead><tbody id="sig-rows"><tr><td colspan="9">İlk sinyal bekleniyor.</td></tr></tbody></table></div><div class="signal-note">Başarı oranı: AL sinyalinde pozitif, SAT sinyalinde negatif fiyat değişimi başarılı sayılır. BEKLE sinyalleri başarı hesabına katılmaz. Ortalama yönsel getiri, SAT sinyallerinde fiyat değişiminin işareti ters çevrilerek hesaplanır. 60 günlük ölçüm için 60 sonraki işlem günü gerekir. Kayıt bu tarayıcıda tutulur; sunucuya senkronize değildir. Komisyon, vergi ve temettü dahil değildir.</div></article><article class="card span-12" id="historical-backtest"><div class="head"><h3>Strateji geçmiş testi · 3 yıl</h3><span class="tag">Kronolojik test · son %30 ayrılmış dönem</span></div><div class="placeholder">Son 3 yıllık günlük veride SMA20/50, Wilder RSI(14), 5 günlük momentum ve hacim koşullarıyla geçmiş sinyaller yeniden hesaplanır. Yalnızca en az 4/5 koşulu sağlayan AL veya SAT sinyalleri değerlendirilir.</div><div class="signal-table"><table><thead><tr><th>Piyasa</th><th>Vade</th><th>Test işlemi</th><th>AL sayısı</th><th>AL başarı</th><th>AL ort. getiri</th><th>SAT sayısı</th><th>SAT başarı</th><th>SAT ort. getiri</th></tr></thead><tbody id="backtest-rows"><tr><td colspan="9">Ayrılmış test dönemi hesaplanıyor…</td></tr></tbody></table></div><div class="signal-note" id="backtest-note">Test, Yahoo Finance günlük mum kapanışlarını kullanır. SAT sonuçları teorik ters yön getirisi olarak hesaplanır; açığa satışın her yatırımcı için mümkün olduğu varsayılmaz. Komisyon, vergi, kayma, temettü ve işlem yapılabilirlik kısıtları dahil değildir. Geçmiş performans gelecek sonucu garanti etmez.</div></article><article class="card span-12"><div class="head"><h3>Hisse senedi haber akışı</h3><span class="tag">BIST ve ABD şirketleri</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></article>
+<article class="card span-12" id="signal-tracker"><div class="head"><h3>AL / SAT sinyal performansı</h3><span class="tag">1 · 5 · 20 · 60 işlem günü</span></div><div class="placeholder">Her AL / SAT sinyali, verinin geldiği kapanış fiyatıyla kaydedilir. Sonraki 1, 5, 20 ve 60 işlem günündeki fiyat değişimi ölçülür. BIST ve ABD sonuçları ayrı izlenir.</div><div class="signal-summary"><div class="signal-stat"><small>İzlenen sinyal</small><b id="sig-total">0</b></div><div class="signal-stat"><small>1 gün başarı</small><b id="sig-1d">—</b></div><div class="signal-stat"><small>5 gün başarı</small><b id="sig-5d">—</b></div><div class="signal-stat"><small>20 gün başarı</small><b id="sig-20d">—</b></div><div class="signal-stat"><small>60 gün başarı</small><b id="sig-60d">—</b></div><div class="signal-stat"><small>BIST · 20 gün başarı</small><b id="sig-bist-20d">—</b></div><div class="signal-stat"><small>ABD · 20 gün başarı</small><b id="sig-us-20d">—</b></div><div class="signal-stat"><small>20 gün ort. yönsel getiri</small><b id="sig-avg-20d">—</b></div></div><div class="signal-actions"><div class="muted" id="sig-status">Henüz sinyal kaydı yok.</div><button class="sim-button" id="sig-clear" type="button">Sinyal geçmişini sıfırla</button></div><div class="signal-table"><table><thead><tr><th>Sinyal tarihi</th><th>Piyasa</th><th>Hisse</th><th>Karar</th><th>Başlangıç</th><th>1 gün</th><th>5 gün</th><th>20 gün</th><th>60 gün</th></tr></thead><tbody id="sig-rows"><tr><td colspan="9">İlk sinyal bekleniyor.</td></tr></tbody></table></div><div class="signal-note">Başarı oranı: AL sinyalinde pozitif, SAT sinyalinde negatif fiyat değişimi başarılı sayılır. BEKLE sinyalleri başarı hesabına katılmaz. Ortalama yönsel getiri, SAT sinyallerinde fiyat değişiminin işareti ters çevrilerek hesaplanır. 60 günlük ölçüm için 60 sonraki işlem günü gerekir. Kayıt bu tarayıcıda tutulur; sunucuya senkronize değildir. Komisyon, vergi ve temettü dahil değildir.</div></article><article class="card span-12" id="historical-backtest"><div class="head"><h3>Strateji geçmiş testi · 3 yıl</h3><span class="tag">Kronolojik test · son %30 ayrılmış dönem</span></div><div class="placeholder">Son 3 yıllık günlük veride SMA20/50, Wilder RSI(14), 5 günlük momentum ve hacim koşullarıyla geçmiş sinyaller yeniden hesaplanır. Yalnızca en az 4/5 koşulu sağlayan AL veya SAT sinyalleri değerlendirilir.</div><div class="signal-table"><table><thead><tr><th>Piyasa</th><th>Vade</th><th>Test işlemi</th><th>AL sayısı</th><th>AL başarı</th><th>AL ort. getiri</th><th>SAT sayısı</th><th>SAT başarı</th><th>SAT ort. getiri</th></tr></thead><tbody id="backtest-rows"><tr><td colspan="9">Ayrılmış test dönemi hesaplanıyor…</td></tr></tbody></table></div><div class="signal-note" id="backtest-note">Test, Yahoo Finance günlük mum kapanışlarını kullanır. SAT sonuçları teorik ters yön getirisi olarak hesaplanır; açığa satışın her yatırımcı için mümkün olduğu varsayılmaz. Komisyon, vergi, kayma, temettü ve işlem yapılabilirlik kısıtları dahil değildir. Geçmiş performans gelecek sonucu garanti etmez.</div></article><article class="card span-12" id="strategy-lab"><div class="head"><h3>Strateji araştırma laboratuvarı</h3><span class="tag">Eğitim %70 · bağımsız test %30</span></div><div class="placeholder">BIST ve ABD için alternatif AL stratejileri ayrı ayrı karşılaştırılır. En iyi aday yalnızca ilk %70 geçmiş veride seçilir; son %30 sonucu seçimden bağımsız ölçülür. Bu araştırma sonuçları canlı AL/SAT önerilerini otomatik değiştirmez.</div><div class="signal-table"><table><thead><tr><th>Piyasa</th><th>Vade</th><th>Seçilen strateji</th><th>Geçmiş işlem</th><th>Geçmiş ort. getiri</th><th>Bağımsız test işlem</th><th>Test başarı</th><th>Test ort. getiri</th></tr></thead><tbody id="strategy-lab-rows"><tr><td colspan="8">Alternatif stratejiler hesaplanıyor…</td></tr></tbody></table></div><div class="signal-note" id="strategy-lab-note">Adaylar: trend devamı, momentum kırılımı, aşırı satım dönüşü ve mevcut 4/5 koşul stratejisi. İşleme giriş sonraki gün açılışından, çıkış vade kapanışından varsayılır; işlem başına toplam %0,2 maliyet düşülür. Eğitim döneminde en yüksek ortalama net getiriyi veren ve en az 20 işlem üreten aday seçilir. Bu araştırma simülasyonu; likidite, kayma, vergi, temettü ve portföy ağırlıklandırmasını kapsamaz.</div></article><article class="card span-12"><div class="head"><h3>Hisse senedi haber akışı</h3><span class="tag">BIST ve ABD şirketleri</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></article>
 </section><footer id="data-footer">Kaynak ve son işlem zamanı hisse bazında gösterilir. Veriler üçüncü taraf sağlayıcılardan alınır; gecikme olabilir. Yatırım tavsiyesi değildir.</footer>
 </main>
 <script>
@@ -221,54 +221,68 @@ document.getElementById('stock-search').addEventListener('input',()=>currentMark
 function runHistoricalBacktest(m){
  const all=[...(m.bistStocks||[]).filter(x=>x.recommendationEligible!==false),...(m.usStocks||[])].filter(x=>x&&x.ok!==false&&x.identityValid===true&&Array.isArray(x.priceHistory)&&x.priceHistory.length>=120);
  const horizons=[1,5,20,60],results=[];
+ const labStrategies=[
+  {id:'baseline',name:'Mevcut 4/5 koşul',signal:(x)=>x.bull>=4},
+  {id:'trend',name:'Trend devamı',signal:(x)=>x.c> x.s20&&x.c>x.s50&&x.rsi>=48&&x.rsi<=68&&x.m5>0&&x.vr>=0.8},
+  {id:'momentum',name:'Momentum kırılımı',signal:(x)=>x.c>x.s20&&x.m20>2&&x.m5>0&&x.rsi>=50&&x.rsi<=75&&x.vr>=1.2},
+  {id:'reversal',name:'Aşırı satım dönüşü',signal:(x)=>x.rsi<35&&x.c<x.s20&&x.m5>0}
+ ];
+ const labTrades=[];
  for(const stock of all){
   const bars=stock.priceHistory.filter(b=>b&&Number.isFinite(Number(b.price))&&Number(b.price)>0&&Number.isFinite(Number(b.open))&&Number(b.open)>0&&b.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   const n=bars.length;if(n<120)continue;
   const close=bars.map(b=>Number(b.price)),open=bars.map(b=>Number(b.open)),volume=bars.map(b=>Number.isFinite(Number(b.volume))?Number(b.volume):0);
   const rsi=Array(n).fill(null);let ag=0,al=0;
-  for(let i=1;i<n;i++){
-   const d=close[i]-close[i-1],g=Math.max(d,0),l=Math.max(-d,0);
-   if(i===14){let gs=0,ls=0;for(let j=1;j<=14;j++){const z=close[j]-close[j-1];gs+=Math.max(z,0);ls+=Math.max(-z,0);}ag=gs/14;al=ls/14;}
-   else if(i>14){ag=(ag*13+g)/14;al=(al*13+l)/14;}
-   if(i>=14)rsi[i]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);
-  }
+  for(let i=1;i<n;i++){const d=close[i]-close[i-1],g=Math.max(d,0),l=Math.max(-d,0);if(i===14){let gs=0,ls=0;for(let j=1;j<=14;j++){const z=close[j]-close[j-1];gs+=Math.max(z,0);ls+=Math.max(-z,0);}ag=gs/14;al=ls/14;}else if(i>14){ag=(ag*13+g)/14;al=(al*13+l)/14;}if(i>=14)rsi[i]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);}
   const sma=(i,len)=>{let sum=0;for(let j=i-len+1;j<=i;j++)sum+=close[j];return sum/len;};
-  const candidates=[];
+  const testStart=Math.floor(n*.70),market=String(stock.symbol).endsWith('.IS')?'BIST':'ABD';
+  const signals=[];
   for(let i=50;i<n-1;i++){
-   const s20=sma(i,20),s50=sma(i,50),change5=(close[i]/close[i-5]-1)*100;
-   const priorVol=volume.slice(i-20,i),vavg=priorVol.reduce((a,b)=>a+b,0)/20,vr=vavg>0?volume[i]/vavg:0;
-   const bullish=[close[i]>s20,close[i]>s50,rsi[i]>=52&&rsi[i]<=68,change5>0,vr>=1].filter(Boolean).length;
-   const bearish=[close[i]<s20,close[i]<s50,rsi[i]<45,change5<0,vr>=1].filter(Boolean).length;
-   const action=bullish>=4&&bearish<4?'AL':bearish>=4&&bullish<4?'SAT':null;
-   if(action)candidates.push({i,action});
+   const s20=sma(i,20),s50=sma(i,50),m5=(close[i]/close[i-5]-1)*100,m20=(close[i]/close[i-20]-1)*100;
+   const prior=volume.slice(i-20,i),avg=prior.reduce((a,b)=>a+b,0)/20,vr=avg>0?volume[i]/avg:0;
+   const bull=[close[i]>s20,close[i]>s50,rsi[i]>=52&&rsi[i]<=68,m5>0,vr>=1].filter(Boolean).length;
+   const bear=[close[i]<s20,close[i]<s50,rsi[i]<45,m5<0,vr>=1].filter(Boolean).length;
+   const context={c:close[i],s20,s50,rsi:rsi[i],m5,m20,vr,bull};
+   labStrategies.forEach(st=>{if(st.signal(context))signals.push({i,market,strategy:st.id,stock:stock.symbol});});
+   const action=bull>=4&&bear<4?'AL':bear>=4&&bull<4?'SAT':null;
+   if(action)for(const h of horizons) {
+    if(i>=testStart&&i+h<n&&i+h>=i+1&&Number.isFinite(open[i+1])&&open[i+1]>0){
+     const raw=(close[i+h]/open[i+1]-1)*100,ret=(action==='AL'?raw:-raw)-.2;
+     results.push({market,horizon:h,action,ret,win:ret>0});
+    }
+   }
   }
-  // Chronological holdout: last 30% is evaluation-only; no threshold fitting or tuning on this segment.
-  const testStart=Math.floor(n*0.70);
-  for(const h of horizons){
-   let nextEntry=testStart;
-   for(const sig of candidates){
+  for(const st of labStrategies)for(const h of horizons){
+   let nextTrain=50,nextTest=testStart;
+   for(const sig of signals.filter(x=>x.strategy===st.id&&x.stock===stock.symbol).sort((a,b)=>a.i-b.i)){
     const i=sig.i;
-    if(i<testStart||i<nextEntry||i+h>=n||!Number.isFinite(open[i+1])||open[i+1]<=0)continue;
-    const raw=(close[i+h]/open[i+1]-1)*100;
-    const directional=(sig.action==='AL'?raw:-raw)-0.2;
-    results.push({market:String(stock.symbol).endsWith('.IS')?'BIST':'ABD',horizon:h,action:sig.action,ret:directional,win:directional>0});
-    nextEntry=i+h;
+    if(i<testStart){
+     if(i<nextTrain||i+h>=testStart||!Number.isFinite(open[i+1])||open[i+1]<=0)continue;
+     const ret=(close[i+h]/open[i+1]-1)*100-.2;
+     labTrades.push({market,horizon:h,strategy:st.id,period:'train',ret,win:ret>0});nextTrain=i+h;
+    }else{
+     if(i<nextTest||i+h>=n||!Number.isFinite(open[i+1])||open[i+1]<=0)continue;
+     const ret=(close[i+h]/open[i+1]-1)*100-.2;
+     labTrades.push({market,horizon:h,strategy:st.id,period:'test',ret,win:ret>0});nextTest=i+h;
+    }
    }
   }
  }
- const tbody=document.getElementById('backtest-rows');if(!tbody)return;tbody.innerHTML='';
- for(const market of ['BIST','ABD']){
-  for(const h of horizons){
-   const subset=results.filter(x=>x.market===market&&x.horizon===h);
-   const buy=subset.filter(x=>x.action==='AL'),sell=subset.filter(x=>x.action==='SAT');
-   const stats=rows=>({count:rows.length,wins:rows.filter(x=>x.win).length,avg:rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null});
-   const a=stats(buy),s=stats(sell);
-   const tr=document.createElement('tr');
-   const cells=[market,h+' gün',String(subset.length),String(a.count),a.count?fmt(a.wins/a.count*100,1)+'%':'—',a.avg===null?'—':(a.avg>=0?'+':'')+fmt(a.avg,2)+'%',String(s.count),s.count?fmt(s.wins/s.count*100,1)+'%':'—',s.avg===null?'—':(s.avg>=0?'+':'')+fmt(s.avg,2)+'%'];
-   cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if((i===5&&a.avg!==null)||(i===8&&s.avg!==null))td.className=(i===5?a.avg:s.avg)>=0?'sim-positive':'sim-negative';tr.append(td);});
-   tbody.append(tr);
+ const tbody=document.getElementById('backtest-rows');
+ if(tbody){tbody.innerHTML='';for(const market of ['BIST','ABD'])for(const h of horizons){const subset=results.filter(x=>x.market===market&&x.horizon===h),buy=subset.filter(x=>x.action==='AL'),sell=subset.filter(x=>x.action==='SAT'),stats=rows=>({count:rows.length,wins:rows.filter(x=>x.win).length,avg:rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null}),a=stats(buy),s=stats(sell),tr=document.createElement('tr'),cells=[market,h+' gün',String(subset.length),String(a.count),a.count?fmt(a.wins/a.count*100,1)+'%':'—',a.avg===null?'—':(a.avg>=0?'+':'')+fmt(a.avg,2)+'%',String(s.count),s.count?fmt(s.wins/s.count*100,1)+'%':'—',s.avg===null?'—':(s.avg>=0?'+':'')+fmt(s.avg,2)+'%'];cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if((i===5&&a.avg!==null)||(i===8&&s.avg!==null))td.className=(i===5?a.avg:s.avg)>=0?'sim-positive':'sim-negative';tr.append(td);});tbody.append(tr);}}
+ const labBody=document.getElementById('strategy-lab-rows');
+ if(labBody){
+  labBody.innerHTML='';
+  for(const market of ['BIST','ABD'])for(const h of horizons){
+   const train=labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='train');
+   const candidates=labStrategies.map(st=>{const rows=train.filter(x=>x.strategy===st.id);return {strategy:st,rows,avg:rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null};}).filter(x=>x.rows.length>=20).sort((a,b)=>b.avg-a.avg);
+   const chosen=candidates[0]||null,test=chosen?labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='test'&&x.strategy.id===chosen.strategy.id):[];
+   const avg=rows=>rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null,win=rows=>rows.length?rows.filter(x=>x.win).length/rows.length*100:null;
+   const tr=document.createElement('tr'),cells=[market,h+' gün',chosen?chosen.strategy.name:'Yeterli eğitim verisi yok',chosen?String(chosen.rows.length):'—',chosen?(chosen.avg>=0?'+':'')+fmt(chosen.avg,2)+'%':'—',chosen?String(test.length):'—',win(test)===null?'—':fmt(win(test),1)+'%',avg(test)===null?'—':(avg(test)>=0?'+':'')+fmt(avg(test),2)+'%'];
+   cells.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===7&&chosen&&avg(test)!==null)td.className=avg(test)>=0?'sim-positive':'sim-negative';tr.append(td);});labBody.append(tr);
   }
  }
- put('backtest-note','Kapsam: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse. Her hissenin geçmiş verisinin ilk %70’i test sonuçlarına dahil edilmez; son %30’u ayrılmış değerlendirme dönemi olarak ölçülür. Kurallar önceden belirlenmiştir; test dönemine bakılarak eşik ayarı veya model eğitimi yapılmaz. İşlem sinyali kapanışta hesaplanır; giriş sonraki işlem günü açılışından, çıkış vade sonu kapanışından varsayılır. AL ve SAT başarı/getirileri ayrı gösterilir. İşlem başına %0,1 giriş + %0,1 çıkış maliyeti düşülür. SAT teorik ters yön getirisidir; açığa satış imkânı varsayılmaz. Test; vergi, kayma, temettü, likidite, pazar tedbirleri ve portföy ağırlıklandırmasını kapsamaz. Son %30’da 60 günlük az sayıda gözlem çıkabilir; işlem sayısını mutlaka dikkate alın. Bu bir portföy backtesti değildir.');
+ put('backtest-note','Kapsam: '+all.length+' veri ve kimlik doğrulaması yapılmış hisse. İlk %70 eğitim/test seçimi dışında, son %30 bağımsız değerlendirme dönemidir. Sinyal kapanışta hesaplanır; giriş sonraki işlem günü açılışından, çıkış vade sonu kapanışından varsayılır. İşlem başına toplam %0,2 maliyet düşülür. SAT teorik ters yön getirisidir; açığa satış varsayılmaz. Vergi, kayma, temettü, likidite ve portföy ağırlıklandırması dahil değildir. Bu bir portföy backtesti değildir.');
+ put('strategy-lab-note','Adaylar: mevcut 4/5 koşul, trend devamı, momentum kırılımı ve aşırı satım dönüşü. Her piyasa/vade için yalnızca ilk %70 dönemde en az 20 işlem üreten adaylar arasından ortalama net getirisi en yüksek olan seçilir. Son %30 yalnızca seçilen adayın bağımsız değerlendirmesidir. Test sonucu canlı önerileri otomatik değiştirmez; düşük örneklem ve geçmişe uyum riski vardır.');
 }
 </script></body></html>
