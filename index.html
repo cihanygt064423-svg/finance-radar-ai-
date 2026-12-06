@@ -87,7 +87,7 @@ function simScore(x){return [x.price>x.sma20,x.sma50!==null&&x.sma50!==undefined
 function money(v){return new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(Number(v)||0);}
 function readSim(){try{return JSON.parse(localStorage.getItem(SIM_KEY)||'null');}catch(_){return null;}}
 function startSim(m){
- const candidates=(m.bistStocks||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)).map(x=>({...x,score:simScore(x)})).filter(x=>x.score>=4).sort((a,b)=>b.score-a.score||(b.change5d||0)-(a.change5d||0)).slice(0,5);
+ const candidates=(m.bistStocks||[]).filter(x=>{const age=Date.now()-Date.parse(x&&x.time||'');return x&&x.ok!==false&&x.recommendationEligible!==false&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)&&Number.isFinite(age)&&age>=-3600000&&age<=120*3600000;}).map(x=>({...x,score:simScore(x)})).filter(x=>x.score>=4).sort((a,b)=>b.score-a.score||(b.change5d||0)-(a.change5d||0)).slice(0,5);
  let cash=SIM_CAPITAL;const positions=[];
  candidates.forEach(x=>{const budget=16000,qty=Math.floor(budget/(x.price*(1+SIM_FEE)));if(qty<1)return;const gross=qty*x.price,fee=gross*SIM_FEE;cash-=gross+fee;positions.push({symbol:x.symbol,name:x.name,qty,entry:x.price,entryFee:fee,entryTime:x.time||null});});
  const state={version:1,startedAt:new Date().toISOString(),startingCapital:SIM_CAPITAL,cash,positions,feeRate:SIM_FEE,market:'BIST'};
