@@ -476,9 +476,12 @@ async function allData() {
   const mr=macroResults;
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
-  const translatedNews=await mapLimit(news,3,translateNewsItem);
-  getAiAnalysis(market,macro,translatedNews,analysis).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[ai] background analysis failed:',String(err&&err.message||err).slice(0,140)));
-  return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
+  const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
+  mapLimit(news,3,translateNewsItem).then(translatedNews=>{
+    if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
+    return getAiAnalysis(market,macro,translatedNews,analysis);
+  }).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[news/ai] background task failed:',String(err&&err.message||err).slice(0,140)));
+  return {updatedAt:new Date().toISOString(),market,news:pendingNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:pendingNews.length?'ok':'unavailable'};
 }
 let calendarCache={at:0,value:null};
 async function translateCalendarName(name) {
