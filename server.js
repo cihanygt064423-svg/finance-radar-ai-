@@ -236,12 +236,14 @@ async function tuikBulletinValue(id,label,regex,frequency) {
     if(!match) throw new Error('TÜİK '+label+' gözlemi sayfadan okunamadı');
     const value=Number(String(match[1]).replace(',','.'));
     if(!Number.isFinite(value)) throw new Error('TÜİK '+label+' sayısal değeri geçersiz');
-    const period=(plain.match(/(?:Kasım|Ekim|Eylül|Ağustos|Temmuz|Haziran|Mayıs|Nisan|Mart|Şubat|Ocak)\s+20\d{2}|(?:I|II|III|IV)\. Çeyrek[^.]{0,35}20\d{2}/i)||[])[0]||'';
-    const date=period.replace(/\s+/g,' ').trim();
+    const months={Ocak:'01',Şubat:'02',Mart:'03',Nisan:'04',Mayıs:'05',Haziran:'06',Temmuz:'07',Ağustos:'08',Eylül:'09',Ekim:'10',Kasım:'11',Aralık:'12'};
+    const monthMatch=plain.match(/(Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık)\s+(20\d{2})/i);
+    const quarterMatch=plain.match(/(I|II|III|IV)\. Çeyrek[^.]{0,45}(20\d{2})/i);
+    const date=monthMatch?monthMatch[2]+'-'+months[monthMatch[1]]:quarterMatch?quarterMatch[2]+'-Q'+({I:1,II:2,III:3,IV:4}[quarterMatch[1]]):'';
     return {ok:true,value,date,frequency,source:'TÜİK resmî haber bülteni · '+label,retrievedAt:new Date().toISOString()};
   },3600000);
 }
-async function safeTurkeyCpi(){try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK TÜFE verisi alınamadı'};}}
+async function safeTurkeyCpi(){try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE\)?\s*yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK TÜFE verisi alınamadı'};}}
 async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){return {ok:false,error:'Güncel TÜİK GSYH verisi alınamadı'};}}
 async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK işsizlik verisi alınamadı'};}}
 async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){return {ok:false,error:'Güncel TÜİK sanayi üretimi verisi alınamadı'};}}
