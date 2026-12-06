@@ -231,13 +231,13 @@ async function safeWorldBank(indicator,label) {
 async function tuikBulletinValue(id,label,regex,frequency) {
   return cached('tuik:'+id,async()=>{
     const html=await fetchText('https://veriportali.tuik.gov.tr/tr/press/'+id);
-    const plain=decode(html.replace(/<script\\b[\\s\\S]*?<\\/script>/gi,' ').replace(/<style\\b[\\s\\S]*?<\\/style>/gi,' ').replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/\\s+/g,' '));
+    const plain=decode(html.replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' '));
     const match=plain.match(regex);
     if(!match) throw new Error('TÜİK '+label+' gözlemi sayfadan okunamadı');
     const value=Number(String(match[1]).replace(',','.'));
     if(!Number.isFinite(value)) throw new Error('TÜİK '+label+' sayısal değeri geçersiz');
-    const period=(plain.match(/(?:Kasım|Ekim|Eylül|Ağustos|Temmuz|Haziran|Mayıs|Nisan|Mart|Şubat|Ocak)\\s+20\\d{2}|(?:I|II|III|IV)\\. Çeyrek[^.]{0,35}20\\d{2}/i)||[])[0]||'';
-    const date=period.replace(/\\s+/g,' ').trim();
+    const period=(plain.match(/(?:Kasım|Ekim|Eylül|Ağustos|Temmuz|Haziran|Mayıs|Nisan|Mart|Şubat|Ocak)\s+20\d{2}|(?:I|II|III|IV)\. Çeyrek[^.]{0,35}20\d{2}/i)||[])[0]||'';
+    const date=period.replace(/\s+/g,' ').trim();
     return {ok:true,value,date,frequency,source:'TÜİK resmî haber bülteni · '+label,retrievedAt:new Date().toISOString()};
   },3600000);
 }
