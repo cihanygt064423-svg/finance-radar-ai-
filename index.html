@@ -117,7 +117,7 @@ function readSignals(){try{const v=JSON.parse(localStorage.getItem(SIGNAL_KEY)||
 function saveSignals(rows){try{localStorage.setItem(SIGNAL_KEY,JSON.stringify(rows.slice(-500)));}catch(e){put('sig-status','Tarayıcı hafızasına kaydedilemedi.');}}
 function signalPrice(stock){return Number.isFinite(Number(stock?.price))?Number(stock.price):null;}
 function captureSignals(ai,m){
- if(!ai||ai.status!=='ok'||!Array.isArray(ai.recommendations))return;
+ if(!ai||!['ok','fallback'].includes(ai.status)||!Array.isArray(ai.recommendations))return;
  const all=[...(m.bistStocks||[]),...(m.usStocks||[])],rows=readSignals(),seen=new Set(rows.map(x=>x.id));
  ai.recommendations.forEach(r=>{
   const action=String(r.action||'').toUpperCase();
