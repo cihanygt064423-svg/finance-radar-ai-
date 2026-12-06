@@ -92,11 +92,11 @@ function renderSimulation(m,reset=false){
  let state=reset?null:readSim();if(!state||state.version!==1)state=startSim(m);
  const stocks=new Map((m.bistStocks||[]).map(x=>[x.symbol,x]));
  const tbody=document.getElementById('sim-positions');tbody.innerHTML='';
- let liquidation=state.cash,hasMissing=false,usedLastKnown=false,stateChanged=false;
+ let liquidation=state.cash,hasMissing=false,stateChanged=false;
  state.positions.forEach(p=>{
   const x=stocks.get(p.symbol),currentPrice=x&&Number.isFinite(x.price)&&x.price>0?x.price:null;
   if(currentPrice!==null){if(p.lastPrice!==currentPrice||p.lastPriceTime!==x.time){p.lastPrice=currentPrice;p.lastPriceTime=x.time;stateChanged=true;}}
-  else {hasMissing=true;usedLastKnown=true;}
+  else {hasMissing=true;}
   const markPrice=currentPrice??(Number.isFinite(p.lastPrice)&&p.lastPrice>0?p.lastPrice:p.entry);
   const gross=p.qty*markPrice,exitFee=gross*state.feeRate,value=gross-exitFee,cost=p.qty*p.entry+p.entryFee;
   liquidation+=value;
@@ -113,7 +113,7 @@ function renderSimulation(m,reset=false){
  document.getElementById('sim-return').className=pnl>=0?'sim-positive':'sim-negative';
  const date=new Date(state.startedAt).toLocaleString('tr-TR');
  put('sim-status','Başlangıç: '+date+' · '+state.positions.length+' hisse · Nakit: '+money(state.cash)+(hasMissing?' · Eksik pozisyonlarda son bilinen fiyat kullanıldı; toplam tahminidir':''));
- put('sim-note','Kural: BIST hisselerinde 5 teknik koşuldan en az 3\'ünü sağlayan en güçlü 5 hisse seçilir. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Günlük kapanış verisi gecikmeli olabilir. Kayıt bu tarayıcıda saklanır.');
+ put('sim-note','Kural: BIST hisselerinde 5 teknik koşuldan en az 3\'ünü sağlayan en güçlü 5 hisse seçilir. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Günlük kapanış verisi gecikmeli olabilir. Eksik fiyatlarda son bilinen fiyat kullanılır; toplam tahminidir. Kayıt bu tarayıcıda saklanır.');
 }
 
 const SIGNAL_KEY='finance-radar-signal-history-v1';
