@@ -209,9 +209,12 @@ async function evdsSeries(code, formula=0) {
     const field=code.replace(/\./g,'_');
     const row=[...rows].reverse().find(x=>x[field]!==null&&x[field]!==undefined&&String(x[field]).trim()!=='');
     if(!row) throw new Error('EVDS serisi boş');
-    const value=Number(String(row[field]).replace(/\\./g,'').replace(',','.'));
+    const value=Number(String(row[field]).replace(/\./g,'').replace(',','.'));
     if(!Number.isFinite(value)) throw new Error('EVDS sayısal değer okunamadı');
-    const rawDate=String(row.Tarih||row.TARIH||'');const dateMatch=rawDate.match(/^(\\d{2})-(\\d{2})-(\\d{4})$/);const date=dateMatch?dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]:rawDate;\n    return {ok:true,value,date,frequency:'monthly',source:'TCMB EVDS · '+code,retrievedAt:new Date().toISOString()};
+    const rawDate=String(row.Tarih||row.TARIH||'');
+    const dateMatch=rawDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    const date=dateMatch?dateMatch[3]+'-'+dateMatch[2]+'-'+dateMatch[1]:rawDate;
+    return {ok:true,value,date,frequency:'monthly',source:'TCMB EVDS · '+code,retrievedAt:new Date().toISOString()};
   },3600000);
 }
 async function safeEvds(code,formula=0){try{return await evdsSeries(code,formula);}catch(e){return {ok:false,error:'EVDS verisi alınamadı; API anahtarı veya seri erişimini kontrol edin'};}}
@@ -244,7 +247,7 @@ async function tuikBulletinValue(id,label,regex,frequency) {
     return {ok:true,value,date,frequency,source:'TÜİK resmî haber bülteni · '+label,retrievedAt:new Date().toISOString()};
   },3600000);
 }
-async function safeTurkeyCpi(){try{const live=await safeEvds('TP.TUKFIY2025.GENEL',3);if(live.ok){live.frequency='monthly';live.source='TCMB EVDS · TÜFE yıllık yüzde değişim';console.log('[macro] EVDS CPI loaded: '+live.value+' ('+live.date+')');return live;}throw new Error(live.error||'EVDS TÜFE verisi alınamadı');}catch(evdsError){console.warn('[macro] EVDS CPI failed; trying TÜİK:',String(evdsError&&evdsError.message||evdsError));try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE\\)?\\s*yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK CPI failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:30.08,date:'2026-11',frequency:'monthly',source:'TÜİK · Kasım 2026 son resmî bülten (EVDS/TÜİK otomatik erişimi başarısız)'};}}}
+async function safeTurkeyCpi(){try{const live=await safeEvds('TP.TUKFIY2025.GENEL',3);if(live.ok){live.frequency='monthly';live.source='TCMB EVDS · TÜFE yıllık yüzde değişim';console.log('[macro] EVDS CPI loaded: '+live.value+' ('+live.date+')');return live;}throw new Error(live.error||'EVDS TÜFE verisi alınamadı');}catch(evdsError){console.warn('[macro] EVDS CPI failed; trying TÜİK:',String(evdsError&&evdsError.message||evdsError));try{return await tuikBulletinValue('58299','TÜFE yıllık enflasyonu',/TÜFE\)?\s*yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK CPI failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:30.08,date:'2026-11',frequency:'monthly',source:'TÜİK · Kasım 2026 son resmî bülten (EVDS/TÜİK otomatik erişimi başarısız)'};}}}
 async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){console.warn('[macro] TÜİK GDP failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:3.0,date:'2026-Q3',frequency:'quarterly',source:'TÜİK · 2026 III. çeyrek son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
 async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){console.warn('[macro] TÜİK unemployment failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:8.3,date:'2026-10',frequency:'monthly',source:'TÜİK · Ekim 2026 son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
 async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK industry failed; using latest official release:',String(e&&e.message||e));return {ok:true,value:2.6,date:'2026-09',frequency:'monthly',source:'TÜİK · Eylül 2026 son resmî bülten (otomatik API bağlantısı bekleniyor)'};}}
