@@ -62,15 +62,17 @@ async function yahooStock(symbol) {
     const j=await fetchJson(url),r=j.chart&&j.chart.result&&j.chart.result[0];
     if(!r) throw new Error('Hisse verisi yok');
     const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[], timestamps=r.timestamp||[];
-    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l));
+    // Fiyatın tarihi, Yahoo meta.regularMarketTime değil, kullandığımız son günlük mumun timestamp'idir.
+    const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i],t:timestamps[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l)&&Number.isFinite(x.t));
     if(rows.length<22) throw new Error('Teknik analiz için yetersiz geçmiş');
     const cs=rows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
     const diffs=cs.slice(1).map((v,i)=>v-cs[i]),tail=diffs.slice(-14),gain=tail.reduce((a,v)=>a+Math.max(v,0),0)/14,loss=tail.reduce((a,v)=>a+Math.max(-v,0),0)/14;
     const rsi=loss===0?100:100-100/(1+gain/loss);
     const trs=rows.slice(-14).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-rows.slice(-15)[i].c),Math.abs(x.l-rows.slice(-15)[i].c)));
     const atr=trs.reduce((a,b)=>a+b,0)/trs.length,vs=rows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=rows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
-    const lastTradeTimestamp=Number(r.meta.regularMarketTime);
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · günlük OHLCV · son işlem günü',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:Number.isFinite(lastTradeTimestamp)?new Date(lastTradeTimestamp*1000).toISOString():null};
+    const lastBarTimestamp=rows.at(-1).t;
+    const currency=r.meta.currency||(String(symbol).endsWith('.IS')?'TRY':'USD');
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · son mevcut günlük mum kapanışı (canlı fiyat değildir)',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString()};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
