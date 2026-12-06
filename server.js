@@ -60,7 +60,7 @@ async function yahooStock(symbol) {
     const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=3mo&interval=1d';
     const j=await fetchJson(url),r=j.chart&&j.chart.result&&j.chart.result[0];
     if(!r) throw new Error('Hisse verisi yok');
-    const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[];
+    const q=r.indicators.quote[0], closes=q.close||[], highs=q.high||[], lows=q.low||[], volumes=q.volume||[], timestamps=r.timestamp||[];
     const rows=closes.map((c,i)=>({c,h:highs[i],l:lows[i],v:volumes[i]})).filter(x=>Number.isFinite(x.c)&&Number.isFinite(x.h)&&Number.isFinite(x.l));
     if(rows.length<22) throw new Error('Teknik analiz için yetersiz geçmiş');
     const cs=rows.map(x=>x.c),last=cs.at(-1),prev=cs.at(-2),sma=n=>cs.slice(-n).reduce((a,b)=>a+b,0)/n;
@@ -68,7 +68,8 @@ async function yahooStock(symbol) {
     const rsi=loss===0?100:100-100/(1+gain/loss);
     const trs=rows.slice(-14).map((x,i)=>Math.max(x.h-x.l,Math.abs(x.h-rows.slice(-15)[i].c),Math.abs(x.l-rows.slice(-15)[i].c)));
     const atr=trs.reduce((a,b)=>a+b,0)/trs.length,vs=rows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=rows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · günlük OHLCV',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:r.meta.regularMarketTime?new Date(r.meta.regularMarketTime*1000).toISOString():null};
+    const lastBarTimestamp=Number.isFinite(Number(timestamps.at(-1)))?Number(timestamps.at(-1)):Number(r.meta.regularMarketTime);
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · günlük OHLCV · son işlem günü',rsi14:Number(rsi.toFixed(1)),sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...rows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...rows.slice(-20).map(x=>x.l)).toFixed(4)),currency:r.meta.currency||'TRY',time:Number.isFinite(lastBarTimestamp)?new Date(lastBarTimestamp*1000).toISOString():null};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
@@ -336,7 +337,7 @@ function buildDataQuality(market,macro) {
   for(const [key,label] of [['bist100','BIST 100'],['sp500','S&P 500'],['nasdaq','Nasdaq'],['vix','VIX'],['gold','COMEX ons altın vadeli'],['silver','Gümüş'],['brent','Brent'],['btc','Bitcoin'],['dxy','DXY']]) add(label,market[key],key==='btc'?36:120);
   add('USD/TRY',market.usdtry,120); add('EUR/TRY',market.eurtry,120);
   const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
-  const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,120)}));
+  const stockTimes=stocks.filter(x=>x&&x.ok).map(x=>({label:x.name||x.symbol,...freshness(x,String(x.symbol||'').endsWith('.IS')?72:120)}));
   const stale=[...checks.filter(x=>!x.fresh),...stockTimes.filter(x=>!x.fresh)];
   const macroChecks=[];
   for(const [key,label,maxHours] of [['turkeyInflation','Türkiye TÜFE',2400],['turkeyGdp','Türkiye GSYH',4800],['turkeyUnemployment','Türkiye işsizlik',2400],['turkeyIndustrialProduction','Türkiye sanayi üretimi',2400],['turkeyCurrentAccount','Türkiye cari denge',2400],['turkeyReserves','Türkiye resmî rezerv varlıkları',2400],['turkeyHousing','Türkiye konut fiyat endeksi',2400],['turkeyDepositRate','Türkiye TL mevduat faizi',2400],['turkeyTlref','Türkiye TLREF',240],['treasury10y','ABD 10 yıllık faiz',240],['fedFunds','Fed politika faizi',1440],['cpi','ABD TÜFE',1440],['usClaims','ABD işsizlik başvuruları',480],['usGdp','ABD GSYH',12000]]) {
@@ -353,7 +354,7 @@ function matchRecommendationData(rec,market) {
   const text=String(rec.asset||'').toUpperCase().replace(/\s+/g,'');
   const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
   const stock=stocks.find(x=>text.includes(String(x.symbol||'').toUpperCase())||text.includes(String(x.symbol||'').replace('.IS','').toUpperCase()));
-  if(stock) return {record:stock,label:stock.name||stock.symbol,maxHours:120};
+  if(stock) return {record:stock,label:stock.name||stock.symbol,maxHours:String(stock.symbol||'').endsWith('.IS')?72:120};
   const assets=market.assetSignals||[];
   const asset=assets.find(x=>text.includes(String(x.symbol||'').toUpperCase())||text.includes(String(x.key||'').toUpperCase())||text.includes(String(x.name||'').toUpperCase().replace(/\s+/g,'')));
   if(asset) return {record:asset,label:asset.name,maxHours:asset.category==='Kripto'?36:120};
