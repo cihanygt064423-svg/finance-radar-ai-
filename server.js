@@ -516,6 +516,9 @@ async function allData() {
   const identityIssues=identityAudit.filter(x=>x&&x.ok&&x.identityValid!==true).map(x=>({symbol:x.symbol,providerSymbol:x.providerSymbol,quoteType:x.quoteType,providerName:x.providerName}));
   const unavailable=identityAudit.filter(x=>!x||x.ok!==true).map(x=>({symbol:x&&x.symbol||'?',error:x&&x.error||'Veri alınamadı'}));
   console.log('[identity] verified '+identityValidCount+'/'+identityAudit.length+'; unresolved '+JSON.stringify(identityIssues.slice(0,40))+'; unavailable '+JSON.stringify(unavailable));
+  const usExchangeCounts=usResults.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.exchangeName||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
+  const usOutsidePrimary=usResults.filter(x=>x&&x.ok&&!/NYSE|Nasdaq/i.test(String(x.exchangeName||''))).map(x=>({symbol:x.symbol,exchangeName:x.exchangeName}));
+  console.log('[exchange] US venues '+JSON.stringify(usExchangeCounts)+'; outside NYSE/Nasdaq '+JSON.stringify(usOutsidePrimary));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
