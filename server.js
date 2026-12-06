@@ -84,6 +84,41 @@ async function rss(url, source) {
   return items;
 }
 
+function looksTurkishText(value) {
+  const s=String(value||'');
+  return /[çğıöşüİ]/i.test(s) || /\\b(ve|için|ile|göre|artış|düşüş|faiz|enflasyon|piyasa|ekonomi|şirket|banka|türkiye|merkez bankası|hisse|yatırım)\\b/i.test(s);
+}
+async function translateNewsText(value) {
+  const original=String(value||'').trim();
+  if(!original) return {text:'',status:'empty'};
+  if(looksTurkishText(original)) return {text:original,status:'original-turkish'};
+  const key='news-tr:'+original;
+  try {
+    const translated=await cached(key,async()=>{
+      const url='https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=tr&dt=t&q='+encodeURIComponent(original.slice(0,1200));
+      const result=await fetchJson(url);
+      const chunks=Array.isArray(result)&&Array.isArray(result[0])?result[0]:[];
+      const text=chunks.map(x=>Array.isArray(x)?String(x[0]||''):'').join('').trim();
+      if(text&&text.toLowerCase()!==original.toLowerCase()) return text;
+      throw new Error('Çeviri değişiklik üretmedi');
+    },86400000);
+    return {text:translated,status:'translated'};
+  } catch(e) {
+    try {
+      const memory=await fetchJson('https://api.mymemory.translated.net/get?q='+encodeURIComponent(original.slice(0,450))+'&langpair=en|tr');
+      const text=decode(memory&&memory.responseData&&memory.responseData.translatedText||'');
+      if(memory&&memory.responseStatus===200&&text&&text.toLowerCase()!==original.toLowerCase()&&!/MYMEMORY WARNING|PLEASE SELECT|QUERY LENGTH LIMIT/i.test(text)) return {text,status:'translated'};
+    } catch(_) {}
+  }
+  return {text:original,status:'original'};
+}
+async function translateNewsItem(item) {
+  const [title,summary]=await Promise.all([translateNewsText(item.title),translateNewsText(item.summary||'')]);
+  const statuses=[title.status,summary.status].filter(x=>x!=='empty');
+  const status=statuses.every(x=>x==='translated')?'translated':statuses.every(x=>x==='original-turkish')?'original-turkish':statuses.some(x=>x==='translated'||x==='original-turkish')?'partial':'original';
+  return {...item,translatedTitle:title.text,translatedSummary:summary.text,translationStatus:status,translationError:status==='original'?'Çeviri şu an alınamadı':''};
+}
+
 async function frankfurter(base, quote) {
   return cached('fx:'+base+':'+quote, async()=>{
     const j=await fetchJson('https://api.frankfurter.dev/v1/latest?base='+encodeURIComponent(base)+'&symbols='+encodeURIComponent(quote));
@@ -427,7 +462,7 @@ async function allData() {
   ]);
   const usdtry=fxResults[0],eurtry=fxResults[1];
   const rawNews=newsResults.flatMap(r=>r.status==='fulfilled'?r.value:[]).sort((a,b)=>new Date(b.published)-new Date(a.published)).filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i).slice(0,12);
-  const news=rawNews.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
+  const news=rawNews;
   market.usdtry=usdtry.status==='fulfilled'?usdtry.value:{ok:false};
   market.eurtry=eurtry.status==='fulfilled'?eurtry.value:{ok:false};
   market.assetSignals=assetResults.filter(x=>x&&x.ok).map(x=>{
@@ -441,8 +476,8 @@ async function allData() {
   const mr=macroResults;
   const macro={cpi:mr[0].status==='fulfilled'?mr[0].value:{ok:false},fedFunds:mr[1].status==='fulfilled'?mr[1].value:{ok:false},unemployment:mr[2].status==='fulfilled'?mr[2].value:{ok:false},treasury10y:mr[3].status==='fulfilled'?mr[3].value:{ok:false},euroRate:mr[4].status==='fulfilled'?mr[4].value:{ok:false},euroInflation:mr[5].status==='fulfilled'?mr[5].value:{ok:false},turkeyInflation:mr[6].status==='fulfilled'?mr[6].value:{ok:false},usGdp:mr[7].status==='fulfilled'?mr[7].value:{ok:false},usPayroll:mr[8].status==='fulfilled'?mr[8].value:{ok:false},usClaims:mr[9].status==='fulfilled'?mr[9].value:{ok:false},usCurve:mr[10].status==='fulfilled'?mr[10].value:{ok:false},usPce:mr[11].status==='fulfilled'?mr[11].value:{ok:false},usIndustrialProduction:mr[12].status==='fulfilled'?mr[12].value:{ok:false},usRetailSales:mr[13].status==='fulfilled'?mr[13].value:{ok:false},usSentiment:mr[14].status==='fulfilled'?mr[14].value:{ok:false},turkeyGdp:mr[15].status==='fulfilled'?mr[15].value:{ok:false},turkeyUnemployment:mr[16].status==='fulfilled'?mr[16].value:{ok:false},turkeyCurrentAccount:mr[17].status==='fulfilled'?mr[17].value:{ok:false}};
   const analysis=buildMarketAssessment(market,macro);
-  const translatedNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'ok',translationError:''}));
-  getAiAnalysis(market,macro,news,analysis).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[ai] background analysis failed:',String(err&&err.message||err).slice(0,140)));
+  const translatedNews=await mapLimit(news,3,translateNewsItem);
+  getAiAnalysis(market,macro,translatedNews,analysis).then(ai=>{latestAiAnalysis=ai;if(dashboardData){dashboardData={...dashboardData,aiAnalysis:ai};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}}).catch(err=>console.warn('[ai] background analysis failed:',String(err&&err.message||err).slice(0,140)));
   return {updatedAt:new Date().toISOString(),market,news:translatedNews,macro,analysis,aiAnalysis:latestAiAnalysis,newsStatus:translatedNews.length?'ok':'unavailable'};
 }
 let calendarCache={at:0,value:null};
