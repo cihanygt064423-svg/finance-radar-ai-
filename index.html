@@ -1,210 +1,46 @@
 <!doctype html>
 <html lang="tr">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101827">
-  <title>Finance Radar AI</title>
-  <style>
-    :root{color-scheme:dark;--bg:#0b1220;--panel:#121d2e;--panel2:#172438;--line:#26364d;--muted:#91a2b9;--text:#edf3fb;--cyan:#5bd6d0;--blue:#7da8ff;--amber:#f0bd69}
-    *{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 90% -10%,#203b58 0,transparent 32%),var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-    .wrap{max-width:1100px;margin:auto;padding:22px 18px 44px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:24px}
-    .brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#55d5ce,#4778cf);display:grid;place-items:center;color:#071522;font-weight:900;font-size:19px}
-    h1{font-size:19px;letter-spacing:.2px;margin:0}.sub{font-size:12px;color:var(--muted)}.status{border:1px solid #36516a;color:#a9c4d9;padding:6px 10px;border-radius:99px;font-size:11px;white-space:nowrap}
-    .hero{padding:22px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(120deg,#182b40,#111d2e 70%);margin-bottom:16px}
-    .eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);font-weight:700}.hero h2{font-size:25px;line-height:1.2;margin:8px 0}.hero p{color:var(--muted);margin:8px 0 0;max-width:650px;font-size:13px}
-    .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:13px}.stock-columns{grid-template-columns:repeat(2,minmax(0,1fr));}.stock-columns>div{grid-column:span 1;min-width:0}.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
-    .span-3{grid-column:span 3}.span-4{grid-column:span 4}.span-5{grid-column:span 5}.span-6{grid-column:span 6}.span-7{grid-column:span 7}.span-8{grid-column:span 8}.span-12{grid-column:span 12}
-    .cardhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:13px}.card h3{font-size:13px;margin:0;font-weight:700}.tag{font-size:10px;color:var(--muted);border:1px solid var(--line);padding:3px 7px;border-radius:20px}
-    .metric{font-size:21px;font-weight:750;letter-spacing:-.5px}.muted{color:var(--muted);font-size:11px}.placeholder{color:#b3c1d2;font-size:12px;margin-top:8px}.line{height:1px;background:var(--line);margin:13px 0}
-    .rows{display:grid;gap:10px}.rowitem{display:flex;justify-content:space-between;gap:10px;font-size:12px}.rowitem span:first-child{color:#c2cede}.valueblock{text-align:right;min-width:0}.valueblock small{display:block;color:var(--muted);font-size:9px;line-height:1.35;max-width:230px}.pending{color:var(--amber);font-size:10px}
-    .modules{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}.module{background:#101a29;border:1px solid var(--line);border-radius:12px;padding:12px}.module b{display:block;font-size:12px;margin-bottom:3px}.module small{color:var(--muted);font-size:10px}
-    .notice{border-left:3px solid var(--amber);padding:10px 12px;background:#211f1b;border-radius:0 10px 10px 0;color:#d8c8aa;font-size:11px}
-    footer{margin-top:18px;color:#71839b;font-size:10px;text-align:center}
-    @media(max-width:760px){.span-3,.span-4,.span-5,.span-6,.span-7,.span-8{grid-column:span 6}.span-12{grid-column:span 12}.hero h2{font-size:22px}}
-    @media(max-width:480px){.span-6{grid-column:span 12}.stock-columns{grid-template-columns:1fr}.stock-columns>div{grid-column:1/-1}.wrap{padding:16px 12px 32px}.top{align-items:flex-start}.status{font-size:10px}.span-3,.span-4,.span-5,.span-7,.span-8{grid-column:span 12}.modules{grid-template-columns:repeat(2,1fr)}.hero{padding:18px}}
-  </style>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101827">
+<title>Finance Radar AI · Hisse Senedi Radar</title>
+<style>
+:root{color-scheme:dark;--bg:#09111e;--panel:#111d2c;--panel2:#162438;--line:#2a3b52;--muted:#93a5bb;--text:#edf3fb;--cyan:#5bd6d0;--green:#71d5a8;--red:#f18b91;--amber:#f0bd69}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% -10%,#203b58 0,transparent 34%),var(--bg);color:var(--text);font:14px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:20px 16px 42px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px}.brand{display:flex;align-items:center;gap:11px}.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(145deg,#55d5ce,#4778cf);display:grid;place-items:center;color:#071522;font-weight:900;font-size:18px}h1{font-size:18px;margin:0}.sub,.muted{color:var(--muted);font-size:11px}.status,.tag{border:1px solid var(--line);color:#b6c8dc;padding:5px 9px;border-radius:30px;font-size:10px}
+.hero{padding:20px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(120deg,#182b40,#111d2e 70%);margin-bottom:14px}.eyebrow{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--cyan);font-weight:800}.hero h2{font-size:24px;line-height:1.2;margin:7px 0}.hero p{color:var(--muted);margin:6px 0 0;max-width:760px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:15px;padding:15px;min-width:0}.span-4{grid-column:span 4}.span-6{grid-column:span 6}.span-8{grid-column:span 8}.span-12{grid-column:span 12}.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}.head h3{font-size:13px;margin:0}.metric{font-size:22px;font-weight:800;letter-spacing:-.4px}.placeholder{font-size:11px;color:var(--muted);margin-top:7px;white-space:pre-line;line-height:1.65}.ai{border-color:#426276;background:linear-gradient(140deg,#172e40,#111d2c 72%)}.ai-summary{font-size:13px;line-height:1.7;white-space:pre-line}.rows{display:grid;gap:7px}.stockrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:11px}.stockrow:last-child{border:0}.stockrow small{grid-column:1/-1;color:var(--muted);font-size:9px}.up{color:var(--green)}.down{color:var(--red)}.recommendation{border:1px solid var(--line);background:#101a29;border-radius:11px;padding:11px;margin:8px 0}.rec-top{display:flex;justify-content:space-between;gap:8px;align-items:center}.action{font-size:10px;font-weight:800;border-radius:20px;padding:3px 8px;background:#203d34;color:var(--green)}.action.sell{background:#41262b;color:var(--red)}.action.wait{background:#3b3425;color:var(--amber)}.rec-detail{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.6}.tools{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.tools input,.tools select{background:#0b1523;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:9px 10px;font:inherit;font-size:12px;min-width:0}.tools input{flex:1;min-width:170px}.tablewrap{overflow:auto;max-height:650px;border:1px solid var(--line);border-radius:10px}table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:10px}th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#1a2a40;color:#c5d3e3;z-index:1}td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#142237}tr:hover td{background:#1b2b40}tr:hover td:first-child{background:#1b2b40}.newsitem{padding:9px 0;border-bottom:1px solid var(--line)}.newsitem a{color:#edf3fb;text-decoration:none;font-size:12px;font-weight:650}.newsitem a:hover{color:var(--cyan)}.newsitem small{display:block;color:var(--muted);font-size:10px;margin-top:3px}.empty{color:var(--muted);font-size:11px;padding:8px 0}footer{margin-top:16px;text-align:center;color:#75879e;font-size:10px}
+@media(max-width:760px){.span-4,.span-6,.span-8{grid-column:span 12}.hero h2{font-size:21px}.wrap{padding:14px 10px 30px}.top{align-items:flex-start}.status{max-width:135px;text-align:center}.card{padding:12px}}
+</style>
 </head>
-<body>
-  <main class="wrap">
-    <header class="top">
-      <div class="brand"><div class="logo">FR</div><div><h1>FINANCE RADAR AI</h1><div class="sub">Finansal istihbarat merkezi</div></div></div>
-      <div class="status">● Veri bağlantıları · Kademeli geliştirme</div>
-    </header>
-
-    <section class="hero">
-      <div class="eyebrow">Market intelligence</div>
-      <h2>Piyasa verisini karara dönüştür.</h2>
-      <p>Öncelik üretken AI ile gerekçeli AL / SAT / BEKLE kararları. BIST, ABD hisseleri, döviz, altın, emtia ve kripto verileri bu kararların dayanağıdır. Fiyatlar ve haberler üçüncü taraf kaynaklardan alınır; gecikme ve geçici erişim sorunları olabilir. Her göstergenin kaynağı ve veri zamanı ayrıca belirtilir.</p>
-    </section>
-
-    <section class="grid">
-      <article class="card span-12">
-        <div class="cardhead"><h3>AI yatırım karar masası</h3><span class="tag" id="ai-status">Üretken AI bekleniyor</span></div>
-        <div id="ai-headline" class="metric" style="font-size:15px">AI piyasa verilerini değerlendiriyor</div>
-        <div id="ai-text" class="placeholder" style="white-space:pre-line;line-height:1.7">BIST, ABD hisseleri, döviz, altın, emtia ve kripto için AL / KADEMELİ AL / SAT / BEKLE kararları; gerekçe, vade ve risk seviyeleri hazırlanıyor.</div>
-        <div id="ai-meta" class="placeholder">Kararlar yalnızca alınabilen veriler ve seçili ücretsiz üretken AI modeliyle oluşturulur.</div>
-      </article>
-      <article class="card span-3"><div class="cardhead"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div class="metric" id="bist100">—</div><div class="placeholder" id="bist100-meta">Kaynak bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>USD / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="usdtry">—</div><div class="placeholder" id="usdtry-meta">Veri bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>EUR / TRY</h3><span class="tag">Döviz</span></div><div class="metric" id="eurtry">—</div><div class="placeholder" id="eurtry-meta">Veri bekleniyor</div></article>
-      <article class="card span-3"><div class="cardhead"><h3>Gram altın (yaklaşık)</h3><span class="tag">Değerli metal</span></div><div class="metric" id="gramgold">—</div><div class="placeholder" id="gold-meta">Veri bekleniyor</div></article>
-
-      <article class="card span-7">
-        <div class="cardhead"><h3>Piyasa radarı</h3><span class="tag">Takip listesi</span></div>
-        <div class="rows">
-          <div class="rowitem"><span>Bitcoin</span><div class="valueblock"><b id="btc" class="pending">—</b><small id="btc-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Ethereum</span><div class="valueblock"><b id="eth" class="pending">—</b><small id="eth-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>Ons altın vadeli (COMEX)</span><div class="valueblock"><b id="gold-oz" class="pending">—</b><small id="gold-oz-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>Brent petrol</span><div class="valueblock"><b id="brent" class="pending">—</b><small id="brent-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>S&P 500</span><div class="valueblock"><b id="sp500" class="pending">—</b><small id="sp500-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Nasdaq</span><div class="valueblock"><b id="nasdaq" class="pending">—</b><small id="nasdaq-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>DAX</span><div class="valueblock"><b id="dax" class="pending">—</b><small id="dax-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>EUR/USD</span><div class="valueblock"><b id="eurusd" class="pending">—</b><small id="eurusd-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>GBP/USD</span><div class="valueblock"><b id="gbpusd" class="pending">—</b><small id="gbpusd-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>USD/JPY</span><div class="valueblock"><b id="usdjpy" class="pending">—</b><small id="usdjpy-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>DXY</span><div class="valueblock"><b id="dxy" class="pending">—</b><small id="dxy-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>Gümüş (COMEX)</span><div class="valueblock"><b id="silver" class="pending">—</b><small id="silver-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Bakır (COMEX)</span><div class="valueblock"><b id="copper" class="pending">—</b><small id="copper-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>WTI petrol</span><div class="valueblock"><b id="wti" class="pending">—</b><small id="wti-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Doğal gaz</span><div class="valueblock"><b id="natgas" class="pending">—</b><small id="natgas-meta">Kaynak bekleniyor</small></div></div>
-          <div class="rowitem"><span>Dow Jones</span><div class="valueblock"><b id="dow" class="pending">—</b><small id="dow-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Russell 2000</span><div class="valueblock"><b id="russell" class="pending">—</b><small id="russell-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>FTSE 100</span><div class="valueblock"><b id="ftse" class="pending">—</b><small id="ftse-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Nikkei 225</span><div class="valueblock"><b id="nikkei" class="pending">—</b><small id="nikkei-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>Shanghai Composite</span><div class="valueblock"><b id="shanghai" class="pending">—</b><small id="shanghai-meta">Kaynak bekleniyor</small></div></div><div class="rowitem"><span>VIX oynaklık endeksi</span><div class="valueblock"><b id="vix" class="pending">—</b><small id="vix-meta">Kaynak bekleniyor</small></div></div>
-        </div>
-        <div class="line"></div><div class="muted">Takip listesi ve eşik bazlı alarm sistemi sonraki aşamada etkinleştirilecek.</div>
-      </article>
-
-      <article class="card span-12">
-        <div class="cardhead"><h3>Hisse fırsat radarı</h3><span class="tag">BIST ve ABD ayrı · günlük değişim</span></div>
-        <div class="grid" style="gap:12px">
-          <section class="card span-6" style="background:#101a29">
-            <div class="cardhead"><h3>Borsa İstanbul</h3><span class="tag" id="bist-coverage">Veri bekleniyor</span></div>
-            <div class="grid stock-columns" style="gap:10px">
-              <div class="span-6"><b style="font-size:12px;color:#75d6ad">En çok yükselen 10</b><div id="bist-gainers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
-              <div class="span-6"><b style="font-size:12px;color:#f08b8b">En çok düşen 10</b><div id="bist-losers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
-            </div>
-          </section>
-          <section class="card span-6" style="background:#101a29">
-            <div class="cardhead"><h3>ABD borsaları · NYSE / Nasdaq</h3><span class="tag" id="us-coverage">Veri bekleniyor</span></div>
-            <div class="grid stock-columns" style="gap:10px">
-              <div class="span-6"><b style="font-size:12px;color:#75d6ad">En çok yükselen 10</b><div id="us-gainers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
-              <div class="span-6"><b style="font-size:12px;color:#f08b8b">En çok düşen 10</b><div id="us-losers" class="rows" style="margin-top:9px"><div class="muted">Veri yükleniyor</div></div></div>
-            </div>
-          </section>
-        </div>
-        <div class="placeholder">BIST 100 bileşenleri ve ABD S&P 100 büyük şirket evreni taranır. Her satırda şirket adı, kod, son fiyat ve günlük değişim gösterilir. Endeks bileşenleri dönemsel değişebilir.</div>
-      </article>
-
-      <article class="card span-12">
-        <div class="cardhead"><h3>Güçlü alım / güçlü satım tarayıcısı</h3><span class="tag">Teknik filtre · BIST ve ABD</span></div>
-        <div class="grid">
-          <section class="card span-6" style="background:#101a29"><div class="cardhead"><h3 style="color:#75d6ad">BIST · Güçlü alım</h3></div><div id="bist-strong-buy" class="rows"><div class="muted">Teknik veriler bekleniyor</div></div></section>
-          <section class="card span-6" style="background:#101a29"><div class="cardhead"><h3 style="color:#f08b8b">BIST · Güçlü satım</h3></div><div id="bist-strong-sell" class="rows"><div class="muted">Teknik veriler bekleniyor</div></div></section>
-          <section class="card span-6" style="background:#101a29"><div class="cardhead"><h3 style="color:#75d6ad">ABD · Güçlü alım</h3></div><div id="us-strong-buy" class="rows"><div class="muted">Teknik veriler bekleniyor</div></div></section>
-          <section class="card span-6" style="background:#101a29"><div class="cardhead"><h3 style="color:#f08b8b">ABD · Güçlü satım</h3></div><div id="us-strong-sell" class="rows"><div class="muted">Teknik veriler bekleniyor</div></div></section>
-        </div>
-        <div class="placeholder">Güçlü alım: fiyatın SMA20/SMA50 üzerinde, RSI ve 5 günlük momentumun pozitif olması ve hacim teyidi aranır. Güçlü satım bunun tersidir. Bu teknik tarama tek başına al/sat emri değildir.</div>
-      </article>
-
-      <article class="card span-5">
-        <div class="cardhead"><h3>Haber akışı</h3><span class="tag">Türkçe haber akışı · çeviri durumu gösterilir</span></div>
-        <div id="news-list" class="rows"><div class="notice">Haber akışı yükleniyor.</div></div>
-        <div class="placeholder">Amaç: önemli gelişmeleri özetlemek, piyasa etkisini ayırmak ve kaynak bağlantısını sunmak.</div>
-      </article>
-
-      <article class="card span-8">
-        <div class="cardhead"><h3>Makroekonomik takip</h3><span class="tag">Türkiye + Dünya</span></div>
-        <div class="modules">
-          <div style="grid-column:1/-1;font-weight:700;color:#8fc8ff;padding-top:4px">TÜRKİYE · TÜİK / TCMB</div>
-          <div class="module"><b>Türkiye TÜFE yıllık enflasyon</b><small id="macro-tr-cpi">TÜİK verisi yükleniyor</small></div>
-          <div class="module"><b>Türkiye GSYH büyümesi</b><small id="macro-tr-gdp">TÜİK verisi yükleniyor</small></div>
-          <div class="module"><b>Türkiye işsizlik oranı</b><small id="macro-tr-unemp">TÜİK verisi yükleniyor</small></div>
-          <div class="module"><b>Türkiye sanayi üretimi yıllık değişimi</b><small id="macro-tr-industry">TÜİK verisi yükleniyor</small></div>
-          <div class="module"><b>Türkiye cari denge (aylık, milyon USD)</b><small id="macro-tr-current">TCMB EVDS bağlantısı bekleniyor</small></div>
-          <div class="module"><b>Türkiye resmî rezerv varlıkları (milyon USD)</b><small id="macro-tr-reserves">TCMB EVDS verisi yükleniyor</small></div>
-          <div class="module"><b>Türkiye konut fiyat endeksi</b><small id="macro-tr-housing">TCMB EVDS verisi yükleniyor</small></div>
-          <div class="module"><b>TL mevduat faizi (3 aya kadar, %)</b><small id="macro-tr-deposit">TCMB EVDS verisi yükleniyor</small></div>
-          <div class="module"><b>TLREF gecelik referans faizi (%)</b><small id="macro-tr-tlref">Borsa İstanbul / EVDS verisi yükleniyor</small></div>
-          <div style="grid-column:1/-1;font-weight:700;color:#8fc8ff;padding-top:10px">ABD · BLS / BEA / FED</div>
-          <div class="module"><b>ABD TÜFE yıllık enflasyonu</b><small id="macro-cpi">Yükleniyor</small></div>
-          <div class="module"><b>ABD efektif federal fonlama faizi</b><small id="macro-fed">Yükleniyor</small></div>
-          <div class="module"><b>ABD işsizlik</b><small id="macro-unemp">Yükleniyor</small></div>
-          <div class="module"><b>ABD 10 yıllık Hazine tahvil getirisi</b><small id="macro-yield">Yükleniyor</small></div>
-          <div class="module"><b>ABD reel GSYH büyümesi (çeyreklik, yıllıklandırılmış)</b><small id="macro-gdp">Yükleniyor</small></div>
-          <div class="module"><b>ABD tarım dışı istihdam (aylık değişim)</b><small id="macro-payroll">Yükleniyor</small></div>
-          <div class="module"><b>ABD ilk işsizlik maaşı başvuruları</b><small id="macro-claims">Yükleniyor</small></div>
-          <div class="module"><b>ABD 10Y-2Y tahvil farkı</b><small id="macro-curve">Yükleniyor</small></div>
-          <div class="module"><b>ABD PCE fiyat endeksi</b><small id="macro-pce">Yükleniyor</small></div>
-          <div class="module"><b>ABD sanayi üretimi</b><small id="macro-indpro">Yükleniyor</small></div>
-          <div class="module"><b>ABD perakende satışları</b><small id="macro-retail">Yükleniyor</small></div>
-          <div class="module"><b>ABD tüketici güven endeksi (Michigan)</b><small id="macro-sentiment">Yükleniyor</small></div>
-          <div style="grid-column:1/-1;font-weight:700;color:#8fc8ff;padding-top:10px">EURO BÖLGESİ · ECB</div>
-          <div class="module"><b>Euro Bölgesi enflasyonu</b><small id="macro-euro-cpi">Yükleniyor</small></div>
-          <div class="module"><b>ECB mevduat faizi</b><small id="macro-ecb-rate">Yükleniyor</small></div>
-        </div>
-      </article>
-
-      <article class="card span-6">
-        <div class="cardhead"><h3>Türkiye ekonomik takvimi</h3><span class="tag">Yaklaşan açıklamalar</span></div>
-        <div id="calendar-tr" class="rows"><div class="muted">Takvim yükleniyor</div></div>
-      </article>
-      <article class="card span-6">
-        <div class="cardhead"><h3>ABD ekonomik takvimi</h3><span class="tag">Yaklaşan açıklamalar</span></div>
-        <div id="calendar-us" class="rows"><div class="muted">Takvim yükleniyor</div></div>
-      </article>
-      <article class="card span-4">
-        <div class="cardhead"><h3>Kural tabanlı piyasa özeti</h3><span class="tag">Şeffaf hesap</span></div>
-        <div id="analysis-headline" class="metric" style="font-size:15px">Veri bekleniyor</div>
-        <div id="analysis-details" class="rows" style="margin-top:10px"><div class="muted">Piyasa verileri geldikçe otomatik özet oluşturulur.</div></div>
-        <div id="analysis-method" class="placeholder">Bu bölüm üretken AI değildir; piyasa verilerinden hesaplanan özet ve yatırım tavsiyesi değildir.</div>
-      </article>
-      <article class="card span-12">
-        <div class="cardhead"><h3>Geliştirme yol haritası</h3><span class="tag">Aşama 2 / Veri altyapısı</span></div>
-        <div class="modules">
-          <div class="module"><b>01 · Arayüz</b><small>Tamamlandı · Mobil uyumlu ana panel</small></div>
-          <div class="module"><b>02 · Veri altyapısı</b><small>Fiyat, haber ve makro bağlantıları doğrulanıyor</small></div>
-          <div class="module"><b>03 · AI analiz</b><small>BIST hisseleri için teknik göstergeler ve maddeli işlem senaryoları</small></div>
-          <div class="module"><b>04 · Kişisel radar</b><small>İzleme listeleri ve alarmlar</small></div>
-          <div class="module"><b>05 · Bildirimler</b><small>Telegram entegrasyonu</small></div>
-          <div class="module"><b>06 · Güvenlik</b><small>API anahtarları sunucu ortamında tutulur</small></div>
-        </div>
-      </article>
-    </section>
-    <footer id="data-footer">Finance Radar AI · Kaynak ve veri zamanı her göstergenin altında belirtilir. Yatırım tavsiyesi değildir.</footer>
-  </main>
+<body><main class="wrap">
+<header class="top"><div class="brand"><div class="logo">FR</div><div><h1>FINANCE RADAR AI</h1><div class="sub">Türkiye ve ABD hisse senedi istihbaratı</div></div></div><div class="status">● BIST · NYSE · Nasdaq</div></header>
+<section class="hero"><div class="eyebrow">Equity intelligence</div><h2>Hisse verisini gerekçeli karara dönüştür.</h2><p>Yalnızca Türkiye ve ABD hisseleri. Fiyat, hacim, teknik görünüm, hisse haberleri ve günlük AI değerlendirmesi tek ekranda.</p></section>
+<section class="grid">
+<article class="card ai span-12"><div class="head"><h3>Günlük AI yatırım karar masası</h3><span class="tag" id="ai-status">AI raporu bekleniyor</span></div><div id="ai-headline" class="metric" style="font-size:15px">BIST ve ABD hisseleri analiz ediliyor</div><div id="ai-text" class="placeholder ai-summary">Günlük hisse analizi hazırlanıyor.</div><div id="ai-meta" class="placeholder">Planlanan çalışma: her gün 12.00 · Türkiye saati</div><div id="ai-recommendations"></div></article>
+<article class="card span-4"><div class="head"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div id="bist100" class="metric">—</div><div id="bist100-meta" class="placeholder">Veri bekleniyor</div></article>
+<article class="card span-4"><div class="head"><h3>S&amp;P 500</h3><span class="tag">ABD benchmark</span></div><div id="sp500" class="metric">—</div><div id="sp500-meta" class="placeholder">Veri bekleniyor</div></article>
+<article class="card span-4"><div class="head"><h3>Nasdaq Composite</h3><span class="tag">ABD benchmark</span></div><div id="nasdaq" class="metric">—</div><div id="nasdaq-meta" class="placeholder">Veri bekleniyor</div></article>
+<article class="card span-6"><div class="head"><h3>BIST · Günün yükselenleri</h3><span class="tag" id="bist-coverage">—</span></div><div id="bist-gainers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>BIST · Günün düşenleri</h3><span class="tag">Son işlem günü</span></div><div id="bist-losers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>ABD · Günün yükselenleri</h3><span class="tag" id="us-coverage">—</span></div><div id="us-gainers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>ABD · Günün düşenleri</h3><span class="tag">Son işlem günü</span></div><div id="us-losers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>BIST · Güçlü alım adayları</h3><span class="tag">Teknik tarama</span></div><div id="bist-strong-buy" class="rows"><div class="empty">Analiz bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>BIST · Güçlü satım / zayıflık</h3><span class="tag">Teknik tarama</span></div><div id="bist-strong-sell" class="rows"><div class="empty">Analiz bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>ABD · Güçlü alım adayları</h3><span class="tag">Teknik tarama</span></div><div id="us-strong-buy" class="rows"><div class="empty">Analiz bekleniyor</div></div></article>
+<article class="card span-6"><div class="head"><h3>ABD · Güçlü satım / zayıflık</h3><span class="tag">Teknik tarama</span></div><div id="us-strong-sell" class="rows"><div class="empty">Analiz bekleniyor</div></div></article>
+<article class="card span-12"><div class="head"><h3>Hisse tarayıcı · tüm takip evreni</h3><span class="tag">Fiyat · değişim · RSI · SMA · hacim</span></div><div class="tools"><input id="stock-search" placeholder="Hisse kodu veya şirket adı ara"><select id="stock-market"><option value="all">Türkiye + ABD</option><option value="bist">Yalnızca BIST</option><option value="us">Yalnızca ABD</option></select><select id="stock-sort"><option value="change">Günlük değişim</option><option value="change5">5 günlük değişim</option><option value="rsi">RSI</option><option value="volume">Hacim oranı</option><option value="name">Şirket adı</option></select></div><div class="muted" id="stock-count">Hisse verileri yükleniyor</div><div class="tablewrap"><table><thead><tr><th>Hisse</th><th>Son fiyat</th><th>Günlük</th><th>5 gün</th><th>RSI 14</th><th>SMA 20</th><th>SMA 50</th><th>Hacim / ort.</th><th>Son işlem zamanı</th></tr></thead><tbody id="stock-table"><tr><td colspan="9">Veriler yükleniyor</td></tr></tbody></table></div></article>
+<article class="card span-12"><div class="head"><h3>Hisse senedi haber akışı</h3><span class="tag">BIST ve ABD şirketleri</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></article>
+</section><footer id="data-footer">Kaynak ve son işlem zamanı hisse bazında gösterilir. Veriler üçüncü taraf sağlayıcılardan alınır; gecikme olabilir. Yatırım tavsiyesi değildir.</footer>
+</main>
 <script>
-const fmt=(v,d=2)=>new Intl.NumberFormat("tr-TR",{minimumFractionDigits:d,maximumFractionDigits:d}).format(v);
-function put(id,s){const e=document.getElementById(id);if(e)e.textContent=s;}
-async function loadDashboard(){try{
-const r=await fetch("/api/dashboard",{cache:"no-store"});if(!r.ok)throw Error("api");const d=await r.json(),m=d.market||{};
-const show=(k,id,meta)=>{const x=m[k];put(id,x&&x.ok?fmt(x.price,2):"—");if(meta){const parts=[];if(x&&x.ok){if(x.change!==null)parts.push((x.change>=0?"+":"")+fmt(x.change,2)+"%");if(x.source)parts.push(x.source);if(x.currency)parts.push(x.currency);if(x.time)parts.push("Piyasa zamanı "+new Date(x.time).toLocaleString("tr-TR"));else if(x.date)parts.push("Veri tarihi "+x.date);}put(meta,x&&x.ok?parts.join(" · "):"Kaynak şu an veri vermiyor");}};
-show("bist100","bist100","bist100-meta");show("usdtry","usdtry","usdtry-meta");show("eurtry","eurtry","eurtry-meta");show("btc","btc","btc-meta");show("eth","eth","eth-meta");show("gold","gold-oz","gold-oz-meta");show("brent","brent","brent-meta");show("sp500","sp500","sp500-meta");show("nasdaq","nasdaq","nasdaq-meta");show("dax","dax","dax-meta");show("eurusd","eurusd","eurusd-meta");show("dxy","dxy","dxy-meta");
-show("silver","silver","silver-meta");show("copper","copper","copper-meta");show("wti","wti","wti-meta");show("natgas","natgas","natgas-meta");show("dow","dow","dow-meta");show("russell","russell","russell-meta");show("ftse","ftse","ftse-meta");show("nikkei","nikkei","nikkei-meta");show("shanghai","shanghai","shanghai-meta");show("vix","vix","vix-meta");show("gbpusd","gbpusd","gbpusd-meta");show("usdjpy","usdjpy","usdjpy-meta");
-const fx=m.usdtry;const oz=m.gold;
-put("gramgold",fx&&fx.ok&&oz&&oz.ok?fmt(oz.price*fx.price/31.1034768,2):"—");
-put("gold-meta",fx&&fx.ok&&oz&&oz.ok?["Yaklaşık hesap: COMEX ons altın × USD/TRY / 31,1034768","Yerel prim ve makas hariç",oz.source,oz.time?"Altın zamanı "+new Date(oz.time).toLocaleString("tr-TR"):"",fx.source,fx.date?"Kur tarihi "+fx.date:""].filter(Boolean).join(" · "):"Kur veya altın kaynağı bekleniyor");
-const renderSignals=(id,stocks,side)=>{const el=document.getElementById(id);if(!el)return;el.innerHTML="";const scored=(stocks||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)).map(x=>{const buy=[x.price>x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50,x.rsi14>=52&&x.rsi14<=68,x.change5d>0,x.volumeRatio>=1].filter(Boolean).length;const sell=[x.price<x.sma20,x.sma50!==null&&x.sma50!==undefined&&x.price<x.sma50,x.rsi14<45,x.change5d<0,x.volumeRatio>=1].filter(Boolean).length;return {...x,score:side==="buy"?buy:sell};}).filter(x=>x.score>=4).sort((a,b)=>b.score-a.score);const selected=scored.slice(0,5);if(!selected.length){el.textContent="Şu an güçlü sinyal eşiğini karşılayan hisse yok.";return;}selected.forEach(x=>{const row=document.createElement("div");row.className="rowitem";row.style.cssText="display:block;border-bottom:1px solid var(--line);padding:7px 0";const top=document.createElement("div");top.style.cssText="display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px;align-items:center;font-size:11px";const name=document.createElement("b");name.textContent=(x.name||x.symbol.replace(".IS",""))+" ("+x.symbol.replace(".IS","")+")";const price=document.createElement("b");price.textContent=fmt(x.price,2);const change=document.createElement("b");change.textContent=(x.change1d>=0?"+":"")+fmt(x.change1d,2)+"%";change.style.color=side==="buy"?"#75d6ad":"#f08b8b";top.append(name,price,change);const detail=document.createElement("small");detail.style.cssText="display:block;color:var(--muted);font-size:10px";detail.textContent="Son işlem: "+(x.time?new Date(x.time).toLocaleString("tr-TR"):"tarih yok")+" · RSI "+fmt(x.rsi14,1)+" · 5g "+(x.change5d>=0?"+":"")+fmt(x.change5d,2)+"% · "+x.score+"/5 koşul";row.append(top,detail);el.append(row);});};renderSignals("bist-strong-buy",m.bistStocks,"buy");renderSignals("bist-strong-sell",m.bistStocks,"sell");renderSignals("us-strong-buy",m.usStocks,"buy");renderSignals("us-strong-sell",m.usStocks,"sell");const renderMovers=(id,rows)=>{const el=document.getElementById(id);if(!el)return;el.innerHTML="";if(!rows||!rows.length){el.textContent="Bu piyasa için yeterli veri alınamadı.";return;}rows.forEach((x,i)=>{const row=document.createElement("div");row.className="rowitem";row.style.cssText="font-size:10px;align-items:center;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:7px";const name=document.createElement("b");name.textContent=(i+1)+". "+(x.name||x.symbol.replace(".IS",""))+" ("+x.symbol.replace(".IS","")+")";name.style.cssText="min-width:0;overflow-wrap:anywhere";const price=document.createElement("span");price.textContent=fmt(x.price,2);price.style.cssText="font-variant-numeric:tabular-nums";const val=document.createElement("b");val.textContent=(x.change1d>=0?"+":"")+fmt(x.change1d,2)+"%";val.style.cssText="font-weight:700;color:"+(x.change1d>=0?"#75d6ad":"#f08b8b");const meta=document.createElement("small");meta.textContent="Son işlem: "+(x.time?new Date(x.time).toLocaleString("tr-TR"):"tarih yok")+" · "+(x.source||"");meta.style.cssText="grid-column:1/-1;color:var(--muted);font-size:9px";row.append(name,price,val,meta);el.append(row);});};const bm=m.bistMovers||{},um=m.usMovers||{};renderMovers("bist-gainers",bm.gainers);renderMovers("bist-losers",bm.losers);renderMovers("us-gainers",um.gainers);renderMovers("us-losers",um.losers);put("bist-coverage","Veri: "+(bm.coverage||0)+"/"+(bm.total||100));put("us-coverage","Veri: "+(um.coverage||0)+"/"+(um.total||100));const q=d.macro||{},mv=(x,u)=>{if(!x||!x.ok)return x&&x.error?x.error:"Veri alınamadı";const raw=String(x.date||"");let dt=null;if(/^\d{4}-\d{2}$/.test(raw))dt=new Date(raw+"-15T12:00:00Z");else if(/^\d{4}$/.test(raw))dt=new Date(raw+"-07-01T12:00:00Z");else if(/^\d{4}-Q[1-4]$/.test(raw))dt=new Date(raw.slice(0,4)+"-"+String((Number(raw.slice(-1))-1)*3+2).padStart(2,"0")+"-15T12:00:00Z");else if(raw&&x.frequency==="quarterly"&&/^\d{4}-\d{2}-\d{2}$/.test(raw)){const y=Number(raw.slice(0,4)),m=Number(raw.slice(5,7)),q=Math.floor((m-1)/3),endMonth=(q+1)*3;dt=new Date(Date.UTC(y,endMonth,0,12));}else if(raw)dt=new Date(raw+"T12:00:00Z");const age=dt&&!Number.isNaN(dt.getTime())?(Date.now()-dt.getTime())/86400000:null;const limit=x.frequency==="daily"?10:x.frequency==="weekly"?21:x.frequency==="quarterly"?150:x.frequency==="annual"?450:75;const stale=age!==null&&age>limit;const fallback=/son resmî bülten|otomatik .*başarısız|otomatik .*bekleniyor/i.test(String(x.source||""));const status=(fallback?" · YEDEK VERİ (otomatik bağlantı başarısız)":"")+(stale?" · ESKİ VERİ ("+Math.floor(age)+" gün)":fallback?"":" · Güncellik: uygun");return fmt(x.value,2)+u+" · "+(x.source||"Kaynak belirtilmedi")+" · Dönem: "+(raw||"belirtilmedi")+status+(x.retrievedAt?" · Alınma: "+new Date(x.retrievedAt).toLocaleDateString("tr-TR"):"");};
-put("macro-cpi",mv(q.cpi,"%"));put("macro-fed",mv(q.fedFunds,"%"));put("macro-unemp",mv(q.unemployment,"%"));put("macro-yield",mv(q.treasury10y,"%"));put("macro-euro-cpi",mv(q.euroInflation,"%"));put("macro-ecb-rate",mv(q.euroRate,"%"));put("macro-tr-cpi",mv(q.turkeyInflation,"%"));put("macro-tr-gdp",mv(q.turkeyGdp,"%"));put("macro-tr-unemp",mv(q.turkeyUnemployment,"%"));put("macro-tr-current",mv(q.turkeyCurrentAccount," milyon USD"));put("macro-tr-industry",mv(q.turkeyIndustrialProduction,"%"));put("macro-tr-reserves",mv(q.turkeyReserves," milyon USD"));put("macro-tr-housing",mv(q.turkeyHousing," endeks"));put("macro-tr-deposit",mv(q.turkeyDepositRate,"%"));put("macro-tr-tlref",mv(q.turkeyTlref,"%"));put("macro-gdp",mv(q.usGdp,"%"));put("macro-payroll",mv(q.usPayroll," bin"));put("macro-claims",mv(q.usClaims," bin"));put("macro-curve",mv(q.usCurve,"%"));put("macro-pce",mv(q.usPce,""));put("macro-indpro",mv(q.usIndustrialProduction,""));put("macro-retail",mv(q.usRetailSales," milyon USD"));put("macro-sentiment",mv(q.usSentiment," puan"));
-const ai=d.aiAnalysis||{};put("ai-status",ai.status==="ok"?"Üretken AI aktif":ai.status==="fallback"?"Yedek teknik analiz":"AI bağlantı hatası");put("ai-headline",ai.headline||"AI analizi üretilemedi");put("ai-text",ai.text||((ai.details||[]).join(" ")+(ai.error?" · "+ai.error:"")));put("ai-meta",ai.status==="ok"?((ai.source||"Üretken AI")+" · "+(ai.model||"model rotası")+" · "+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString("tr-TR"):"zaman belirtilmedi")):(ai.source||"Üretken AI şu an yanıt veremedi; yedek analiz gösteriliyor."));
-const an=d.analysis||{};put("analysis-headline",an.headline||"Değerlendirme oluşturulamadı");const ad=document.getElementById("analysis-details");if(ad){ad.innerHTML="";(an.details||[]).forEach(t=>{const p=document.createElement("div");p.className="rowitem";p.textContent=t;ad.append(p);});}put("analysis-method",an.method||"Analiz verisi bekleniyor.");
-const list=document.getElementById("news-list");if(list){list.innerHTML="";if(d.news&&d.news.length){for(const n of d.news){const a=document.createElement("a");a.href=n.link;a.target="_blank";a.rel="noopener noreferrer";a.textContent=n.translatedTitle||n.title;a.style.cssText="color:#edf3fb;text-decoration:none;font-size:12px";const summary=document.createElement("div");summary.className="muted";summary.style.cssText="font-size:11px;margin-top:4px";summary.textContent=n.translatedSummary||n.summary||"Özet bulunmuyor.";const meta=document.createElement("div");meta.className="muted";meta.textContent=n.source+" · "+(n.published||"Tarih belirtilmemiş")+(n.translationStatus==="translated"?" · Türkçeye çevrildi":n.translationStatus==="original-turkish"?" · Türkçe kaynak":n.translationStatus==="partial"?" · Kısmi çeviri":n.translationStatus==="pending"?" · Çeviri hazırlanıyor":" · Orijinal dil");if(n.translationError)meta.textContent+=" · Çeviri servisi yanıt vermedi";const item=document.createElement("div");item.append(a,summary,meta);list.append(item);}}else list.textContent="Haber kaynağına şu an ulaşılamadı.";}
-put("data-footer","Son kontrol: "+new Date(d.updatedAt).toLocaleString("tr-TR")+" · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.");
-}catch(e){put("data-footer","Veriler hazırlanıyor; 10 saniye içinde yeniden denenecek.");setTimeout(loadDashboard,10000);}}
-loadDashboard();setInterval(loadDashboard,60000);
-
-async function loadEconomicCalendar(){
- try{
-  const response=await fetch('/api/calendar',{cache:'no-store'});if(!response.ok)throw Error('calendar');
-  const data=await response.json();
-  const render=(id,events)=>{
-   const el=document.getElementById(id);if(!el)return;el.innerHTML='';
-   if(!events||!events.length){el.textContent='Önümüzdeki 30 gün içinde orta/yüksek önem düzeyinde etkinlik bulunamadı.';return;}
-   events.slice(0,14).forEach(ev=>{
-    const row=document.createElement('div');row.className='rowitem';row.style.cssText='display:block;padding:8px 0;border-bottom:1px solid var(--line)';
-    const date=new Date(ev.time), exact=ev.timeMode==='exact';
-    const when=Number.isNaN(date.getTime())?'Tarih belirtilmemiş':date.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',day:'2-digit',month:'short',hour:exact?'2-digit':undefined,minute:exact?'2-digit':undefined});
-    const title=document.createElement('b');title.textContent=ev.translatedName||ev.name;title.style.cssText='display:block;font-size:12px';
-    const meta=document.createElement('small');meta.style.cssText='display:block;color:var(--muted);font-size:10px;margin-top:3px';
-    meta.textContent=when+' · '+(ev.importance==='high'?'Yüksek önem':'Orta önem')+(ev.actual!==null&&ev.actual!==undefined?' · Gerçekleşen: '+ev.actual:'')+(ev.forecast!==null&&ev.forecast!==undefined?' · Beklenti: '+ev.forecast:'')+(ev.previous!==null&&ev.previous!==undefined?' · Önceki: '+ev.previous:'')+(ev.sourceName?' · Kaynak: '+ev.sourceName:'');
-    row.append(title,meta);el.append(row);
-   });
-  };
-  const turkeyOnly=(data.turkey||[]).filter(ev=>!/(fed|federal reserve|fomc|powell|abd merkez bank|amerika merkez bank|united states|non.?farm|payroll|jobless claims|ism manufacturing|ism services|adp employment|jolts)/i.test(String(ev.name||'')+' '+String(ev.translatedName||''))&&ev.translationStatus!=='original');
-  render('calendar-tr',turkeyOnly);render('calendar-us',data.us);
- }catch(e){['calendar-tr','calendar-us'].forEach(id=>{const el=document.getElementById(id);if(el)el.textContent='Ekonomik takvim kaynağı şu anda yanıt vermiyor.';});}
-}
-
-loadEconomicCalendar();setInterval(loadEconomicCalendar,900000);
-</script>
-</body>
-</html>
+const fmt=(v,d=2)=>Number.isFinite(Number(v))?new Intl.NumberFormat('tr-TR',{minimumFractionDigits:d,maximumFractionDigits:d}).format(Number(v)):'—';
+const put=(id,s)=>{const e=document.getElementById(id);if(e)e.textContent=s;};
+let currentMarket=null;
+function meta(x){return [x.source,x.time?'Son işlem: '+new Date(x.time).toLocaleString('tr-TR'):'Zaman damgası yok'].filter(Boolean).join(' · ');}
+function renderMovers(id,rows){const el=document.getElementById(id);el.innerHTML='';if(!rows?.length){el.innerHTML='<div class="empty">Yeterli veri alınamadı</div>';return;}rows.forEach(x=>{const row=document.createElement('div');row.className='stockrow';const name=document.createElement('b');name.textContent=(x.name||x.symbol)+' ('+x.symbol.replace('.IS','')+')';const price=document.createElement('span');price.textContent=fmt(x.price);const ch=document.createElement('b');ch.className=x.change1d>=0?'up':'down';ch.textContent=(x.change1d>=0?'+':'')+fmt(x.change1d)+'%';const small=document.createElement('small');small.textContent=meta(x);row.append(name,price,ch,small);el.append(row);});}
+function renderSignals(id,stocks,side){const el=document.getElementById(id);el.innerHTML='';const rows=(stocks||[]).filter(x=>x&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14)&&Number.isFinite(x.change5d)).map(x=>{const buy=[x.price>x.sma20,x.sma50!=null&&x.price>x.sma50,x.rsi14>=52&&x.rsi14<=68,x.change5d>0,x.volumeRatio>=1].filter(Boolean).length;const sell=[x.price<x.sma20,x.sma50!=null&&x.price<x.sma50,x.rsi14<45,x.change5d<0,x.volumeRatio>=1].filter(Boolean).length;return {...x,score:side==='buy'?buy:sell};}).filter(x=>x.score>=4).sort((a,b)=>b.score-a.score).slice(0,6);if(!rows.length){el.innerHTML='<div class="empty">Şu an güçlü sinyal eşiğini karşılayan hisse yok.</div>';return;}renderMovers(id,rows.map(x=>({...x,change1d:x.change1d})));rows.forEach((x,i)=>{const small=el.children[i]?.querySelector('small');if(small)small.textContent='RSI '+fmt(x.rsi14,1)+' · 5g '+fmt(x.change5d)+'% · SMA20 '+fmt(x.sma20)+' · Hacim '+fmt(x.volumeRatio,2)+'x';});}
+function renderTable(m){const query=(document.getElementById('stock-search').value||'').toLocaleUpperCase('tr-TR').trim(),market=document.getElementById('stock-market').value,sort=document.getElementById('stock-sort').value;let rows=[...(m.bistStocks||[]),...(m.usStocks||[])].filter(x=>(market==='all'||(market==='bist'?x.symbol.endsWith('.IS'):!x.symbol.endsWith('.IS')))&&(!query||String(x.symbol+' '+x.name).toLocaleUpperCase('tr-TR').includes(query)));rows.sort((a,b)=>sort==='name'?String(a.name).localeCompare(String(b.name)):sort==='change5'?(b.change5d??-999)-(a.change5d??-999):sort==='rsi'?(b.rsi14??-1)-(a.rsi14??-1):sort==='volume'?(b.volumeRatio??-1)-(a.volumeRatio??-1):(b.change1d??-999)-(a.change1d??-999));put('stock-count',rows.length+' hisse gösteriliyor · BIST '+(m.bistStocks||[]).length+'/'+(m.bistMovers?.total||0)+' · ABD '+(m.usStocks||[]).length+'/'+(m.usMovers?.total||0));const body=document.getElementById('stock-table');body.innerHTML='';rows.forEach(x=>{const tr=document.createElement('tr');const vals=[(x.name||'')+' ('+x.symbol.replace('.IS','')+')',fmt(x.price),((x.change1d>=0?'+':'')+fmt(x.change1d)+'%'),((x.change5d>=0?'+':'')+fmt(x.change5d)+'%'),fmt(x.rsi14,1),fmt(x.sma20),fmt(x.sma50),fmt(x.volumeRatio,2)+'x',x.time?new Date(x.time).toLocaleString('tr-TR'):'—'];vals.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===2||i===3)td.className=x[i===2?'change1d':'change5d']>=0?'up':'down';tr.append(td);});body.append(tr);});if(!rows.length)body.innerHTML='<tr><td colspan="9">Eşleşen hisse bulunamadı.</td></tr>';}
+function renderAi(ai){ai=ai||{};const status=ai.status==='ok'?'Üretken AI raporu':ai.status==='stale'?'Son başarılı rapor · yenileme başarısız':ai.status==='fallback'?'Kural tabanlı yedek · AI erişilemiyor':'AI raporu bekleniyor';put('ai-status',status);put('ai-headline',ai.headline||'Günlük AI hisse analizi hazırlanıyor');put('ai-text',ai.text||ai.error||'Günlük rapor henüz oluşmadı.');put('ai-meta',(ai.source||'AI sağlayıcısı bekleniyor')+' · '+(ai.model||'')+' · '+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString('tr-TR'):'rapor zamanı bekleniyor')+(ai.lastAttemptError?' · Son hata: '+ai.lastAttemptError:''));const el=document.getElementById('ai-recommendations');el.innerHTML='';(ai.recommendations||[]).forEach(r=>{const card=document.createElement('div');card.className='recommendation';const top=document.createElement('div');top.className='rec-top';const title=document.createElement('b');title.textContent=r.asset+' · '+(r.category||'Hisse');const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'||r.action==='UZAK DUR'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent=r.action+' · Güven '+(r.confidence??'—')+'/100';top.append(title,badge);const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Vade: '+(r.horizon||'—')+' · Giriş: '+(r.entry||'—')+' · Hedef: '+(r.target||'—')+' · Stop: '+(r.stop||'—')+'\nGerekçe: '+(r.reason||'—')+' · Risk: '+(r.risk||'—');card.append(top,detail);el.append(card);});}
+async function load(){try{const r=await fetch('/api/dashboard',{cache:'no-store'});if(!r.ok)throw Error('dashboard');const d=await r.json(),m=d.market||{};currentMarket=m;for(const k of ['bist100','sp500','nasdaq']){const x=m[k];put(k,x?.ok?fmt(x.price):'—');put(k+'-meta',x?.ok?((x.change>=0?'+':'')+fmt(x.change)+'% · '+meta(x)):'Kaynak şu an veri vermiyor');}renderMovers('bist-gainers',m.bistMovers?.gainers);renderMovers('bist-losers',m.bistMovers?.losers);renderMovers('us-gainers',m.usMovers?.gainers);renderMovers('us-losers',m.usMovers?.losers);put('bist-coverage','Veri '+(m.bistMovers?.coverage||0)+'/'+(m.bistMovers?.total||0));put('us-coverage','Veri '+(m.usMovers?.coverage||0)+'/'+(m.usMovers?.total||0));renderSignals('bist-strong-buy',m.bistStocks,'buy');renderSignals('bist-strong-sell',m.bistStocks,'sell');renderSignals('us-strong-buy',m.usStocks,'buy');renderSignals('us-strong-sell',m.usStocks,'sell');renderTable(m);renderAi(d.aiAnalysis);const news=document.getElementById('news-list');news.innerHTML='';(d.news||[]).forEach(n=>{const item=document.createElement('div');item.className='newsitem';const a=document.createElement('a');a.href=n.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=n.translatedTitle||n.title;const sm=document.createElement('small');sm.textContent=(n.translatedSummary||n.summary||'')+' · '+n.source+' · '+(n.published||'Tarih yok');item.append(a,sm);news.append(item);});if(!d.news?.length)news.innerHTML='<div class="empty">Hisse odaklı haber bulunamadı.</div>';put('data-footer','Son veri kontrolü: '+new Date(d.updatedAt).toLocaleString('tr-TR')+' · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.');}catch(e){put('data-footer','Veri bağlantısı hazırlanıyor; kısa süre sonra yeniden denenecek.');}}
+document.getElementById('stock-search').addEventListener('input',()=>currentMarket&&renderTable(currentMarket));document.getElementById('stock-market').addEventListener('change',()=>currentMarket&&renderTable(currentMarket));document.getElementById('stock-sort').addEventListener('change',()=>currentMarket&&renderTable(currentMarket));load();setInterval(load,60000);
+</script></body></html>
