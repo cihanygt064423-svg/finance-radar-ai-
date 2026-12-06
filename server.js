@@ -504,9 +504,6 @@ async function allData() {
   market.stocks=market.bistStocks;
   market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
   market.usMovers={gainers:rankMovers(usResults).slice(0,10),losers:rankMovers(usResults).slice(-10).reverse(),coverage:market.usStocks.length,total:usSymbols.length};
-  const auditSymbols=new Set(['AKBNK.IS','ASELS.IS','BIMAS.IS','EREGL.IS','TUPRS.IS','AAPL','MSFT','NVDA','AMZN','GOOGL']);
-  const auditRows=[...bistResults,...usResults].filter(x=>auditSymbols.has(x.symbol)).map(x=>({symbol:x.symbol,ok:!!x.ok,price:x.ok?x.price:null,time:x.ok?x.time:null,source:x.ok?x.source:null}));
-  console.log('[data-audit] '+JSON.stringify({checkedAt:new Date().toISOString(),bist:{available:market.bistStocks.length,total:bistSymbols.length},us:{available:market.usStocks.length,total:usSymbols.length},sample:auditRows}));
   const equityNewsPattern=/(borsa|hisse|hissedar|şirket|bilanç|temettü|kâr payı|yatırımcı|endeks|BIST|NASDAQ|NYSE|halka arz|stock|shares|earnings|equity|IPO|quarterly results)/i;
   const news=newsResults.flatMap(r=>r.status==='fulfilled'?r.value:[])
     .filter(x=>equityNewsPattern.test(String(x.title||'')+' '+String(x.summary||'')))
