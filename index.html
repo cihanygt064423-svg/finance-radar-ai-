@@ -70,7 +70,7 @@ function renderAi(ai,market){
   });
   el.append(section);
  });
- if(!recommendations.length)el.innerHTML='<div class="empty">Güncel AI hisse önerisi bulunmuyor. Veri yetersizse işlem yapılmaması tercih edilir.</div>';
+ if(!recommendations.length)el.innerHTML='<div class="empty">Güncel teknik sinyal bulunmuyor. Veri veya koşullar yetersizse işlem yapılmaması tercih edilir.</div>';
 }
 function renderDataQuality(q){
  const el=document.getElementById('data-quality');if(!el)return;
