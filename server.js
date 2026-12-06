@@ -505,7 +505,7 @@ async function allData() {
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
   market.usStockChecks=usResults;
-  market.bistStocks=bistResults.filter(x=>x&&x.ok).map(x=>{const meta=bistSymbols.find(y=>y.symbol===x.symbol);return {...x,recommendationEligible:meta?meta.recommendationEligible!==false:true,marketStatus:meta&&meta.marketStatus||'normal'};});
+  market.bistStocks=bistResults.filter(x=>x&&x.ok).map(x=>{const meta=bistSymbols.find(y=>y.symbol===x.symbol);return {...x,recommendationEligible:meta?meta.recommendationEligible!==false:true,marketStatus:meta&&meta.marketStatus||'normal',marketWarning:meta&&meta.marketWarning||''};});
   market.usStocks=usResults.filter(x=>x&&x.ok);
   market.stocks=market.bistStocks;
   market.bistMovers={gainers:rankMovers(bistResults).slice(0,10),losers:rankMovers(bistResults).slice(-10).reverse(),coverage:market.bistStocks.length,total:bistSymbols.length};
