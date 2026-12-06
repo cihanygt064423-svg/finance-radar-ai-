@@ -248,7 +248,25 @@ async function safeTurkeyCpi(){try{return await tuikBulletinValue('58299','TÜFE
 async function safeTurkeyGdp(){try{return await tuikBulletinValue('58214','GSYH yıllık büyümesi',/GSYH 2026 yılı üçüncü çeyreğinde %([0-9.,]+) arttı/i,'quarterly');}catch(e){console.warn('[macro] TÜİK GDP failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK GSYH verisi alınamadı'};}}
 async function safeTurkeyUnemployment(){try{return await tuikBulletinValue('57989','işsizlik oranı',/işsizlik oranı %([0-9.,]+) seviyesinde/i,'monthly');}catch(e){console.warn('[macro] TÜİK unemployment failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK işsizlik verisi alınamadı'};}}
 async function safeTurkeyIndustrialProduction(){try{return await tuikBulletinValue('58189','sanayi üretimi yıllık değişimi',/Sanayi üretimi yıllık %([0-9.,]+) arttı/i,'monthly');}catch(e){console.warn('[macro] TÜİK industry failed:',String(e&&e.message||e));return {ok:false,error:'Güncel TÜİK sanayi üretimi verisi alınamadı'};}}
-async function safeTurkeyCurrentAccount(){return {ok:false,error:'TCMB cari denge için EVDS API anahtarı gerekli; eski yıllık World Bank verisi gösterilmiyor'};}
+async function safeTurkeyCurrentAccount(){
+  try {
+    return await cached('tcmb:current-account-home',async()=>{
+      const html=await fetchText('https://evds3.tcmb.gov.tr/');
+      const plain=decode(html.replace(/<[^>]*>/g,' ').replace(/&nbsp;/gi,' ').replace(/\s+/g,' '));
+      const match=plain.match(/Cari İşlemler Hesabı\s*\(Parasal Olmayan\)\s*([+-]?\d[\d.,]*)\s*milyon ABD doları\s*(OCAK|ŞUBAT|MART|NİSAN|MAYIS|HAZİRAN|TEMMUZ|AĞUSTOS|EYLÜL|EKİM|KASIM|ARALIK)\s*(20\d{2})/i);
+      if(!match) throw new Error('EVDS ana sayfasında cari işlemler gözlemi bulunamadı');
+      const value=Number(match[1].replace(/\./g,'').replace(',','.'));
+      if(!Number.isFinite(value)) throw new Error('EVDS cari işlemler değeri okunamadı');
+      const months={OCAK:'01',ŞUBAT:'02',MART:'03',NİSAN:'04',MAYIS:'05',HAZİRAN:'06',TEMMUZ:'07',AĞUSTOS:'08',EYLÜL:'09',EKİM:'10',KASIM:'11',ARALIK:'12'};
+      const date=match[3]+'-'+months[match[2].toLocaleUpperCase('tr-TR')];
+      console.log('[macro] TCMB cari işlemler hesabı loaded: '+value+' ('+date+')');
+      return {ok:true,value,date,frequency:'monthly',source:'TCMB EVDS · Cari İşlemler Hesabı (Parasal Olmayan), milyon ABD doları',retrievedAt:new Date().toISOString()};
+    },3600000);
+  } catch(e) {
+    console.warn('[macro] TCMB current account failed:',String(e&&e.message||e));
+    return {ok:false,error:'Güncel TCMB cari denge verisi alınamadı'};
+  }
+}
 
 function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt vermiyor') {
   const make=(rows,side)=>{
