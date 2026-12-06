@@ -376,8 +376,8 @@ function guardRecommendations(recommendations,market) {
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   if(!process.env.GEMINI_API_KEY&&!process.env.OPENROUTER_API_KEY) return buildQuantFallback(market,'Gemini veya OpenRouter API anahtarı tanımlı değil.');
   const dataQuality=buildDataQuality(market,{});
-  const rankedBist=rankStocksForAi(market.bistStocks,18);
-  const rankedUs=rankStocksForAi(market.usStocks,18);
+  const rankedBist=rankStocksForAi(market.bistStocks,10);
+  const rankedUs=rankStocksForAi(market.usStocks,10);
   const compactRows=rows=>rows.map(x=>({
     symbol:x.symbol,name:x.name,price:x.price,currency:x.currency,time:x.time,source:x.source,
     change1d:x.change1d,change5d:x.change5d,rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,
@@ -417,7 +417,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
           const requestBody={
             systemInstruction:{parts:[{text:systemPrompt}]},
             contents:[{role:'user',parts:[{text:JSON.stringify(userPayload)}]}],
-            generationConfig:{maxOutputTokens:3600,thinkingConfig:{thinkingLevel:'LOW'}}
+            generationConfig:{maxOutputTokens:2200,thinkingConfig:{thinkingLevel:'LOW'},responseMimeType:'application/json',responseJsonSchema:{type:'OBJECT',properties:{analysis:{type:'STRING'},recommendations:{type:'ARRAY',items:{type:'OBJECT',properties:{asset:{type:'STRING'},action:{type:'STRING',enum:['AL','KADEMELİ AL','SAT','BEKLE','UZAK DUR']},horizon:{type:'STRING'},confidence:{type:'NUMBER'},entry:{type:'STRING'},target:{type:'STRING'},stop:{type:'STRING'},reason:{type:'STRING'},risk:{type:'STRING'}},required:['asset','action','horizon','confidence','entry','target','stop','reason','risk']}},portfolio_note:{type:'STRING'}},required:['analysis','recommendations','portfolio_note']}}
           };
           console.log('[ai] equity Gemini request started: '+Buffer.byteLength(JSON.stringify(requestBody))+' bytes');
           const response=await fetchJsonPost('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent',requestBody,{'x-goog-api-key':process.env.GEMINI_API_KEY},90000);
@@ -430,15 +430,17 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         }catch(err){lastError='Gemini: '+String(err&&err.message||err).slice(0,150);console.warn('[ai] equity Gemini failed:',String(err&&err.message||err).slice(0,180));}
       }
       if(!content&&process.env.OPENROUTER_API_KEY){
-        const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free','baidu/ernie-5.5-flash-preview:free'];
+        const models=['openrouter/free','nvidia/nemotron-3-ultra-550b-a55b:free'];
         for(const model of models){
           try{
             const response=await fetchJsonPost('https://openrouter.ai/api/v1/chat/completions',{
-              model,temperature:0.15,max_tokens:6500,provider:{sort:'throughput',allow_fallbacks:true},
+              model,temperature:0.15,max_tokens:3000,response_format:{type:'json_object'},provider:{sort:'throughput',allow_fallbacks:true},
               messages:[{role:'system',content:systemPrompt},{role:'user',content:JSON.stringify(userPayload)}]
-            },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'});
-            const raw=response&&response.choices&&response.choices[0]&&response.choices[0].message&&response.choices[0].message.content;
+            },{'Authorization':'Bearer '+process.env.OPENROUTER_API_KEY,'HTTP-Referer':'https://finance-radar-ai.onrender.com','X-Title':'Finance Radar AI'},40000);
+            const choice=response&&response.choices&&response.choices[0];
+            const raw=choice&&choice.message&&choice.message.content;
             content=(Array.isArray(raw)?raw.map(x=>x&&x.text||'').join(''):raw||'').trim();
+            console.log('[ai] OpenRouter '+model+' finish='+String(choice&&choice.finish_reason||'none')+' chars='+content.length+' model='+String(response&&response.model||model));
             if(content){usedModel=response.model||model;usedSource='OpenRouter · ücretsiz model rotası';break;}
             lastError='OpenRouter boş yanıt ('+model+')';
           }catch(err){lastError='OpenRouter: '+String(err&&err.message||err).slice(0,150);}
