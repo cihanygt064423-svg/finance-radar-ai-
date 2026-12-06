@@ -27,7 +27,7 @@
 <article class="card span-6"><div class="head"><h3>ABD · Günün düşenleri</h3><span class="tag">Son işlem günü</span></div><div id="us-losers" class="rows"><div class="empty">Veri bekleniyor</div></div></article>
 <article class="card span-12"><div class="head"><h3>Hisse tarayıcı · seçili takip evreni</h3><span class="tag">102 BIST + 100 ABD · tüm piyasa listesi değildir</span></div><div class="tools"><input id="stock-search" placeholder="Hisse kodu veya şirket adı ara"><select id="stock-market"><option value="all">Türkiye + ABD</option><option value="bist">Yalnızca BIST</option><option value="us">Yalnızca ABD</option></select><select id="stock-sort"><option value="change">Günlük değişim</option><option value="change5">5 günlük değişim</option><option value="rsi">RSI</option><option value="volume">Hacim oranı</option><option value="name">Şirket adı</option></select></div><div class="muted" id="stock-count">Hisse verileri yükleniyor</div><div class="tablewrap"><table><thead><tr><th>Hisse</th><th>Son fiyat</th><th>Günlük</th><th>5 gün</th><th>RSI 14</th><th>SMA 20</th><th>SMA 50</th><th>Hacim / ort.</th><th>Son işlem zamanı</th><th>Pazar / tedbir</th></tr></thead><tbody id="stock-table"><tr><td colspan="10">Veriler yükleniyor</td></tr></tbody></table></div></article>
 <article class="card span-12" id="simulation-card"><div class="head"><h3>100.000 TL ile yatırım yapılsaydı ne olurdu?</h3><span class="tag">Sanal portföy · BIST</span></div><div class="placeholder">Bugünkü teknik sinyallerle oluşturulan örnek portföyün performansı izlenir. Gerçek emir gönderilmez.</div><div class="sim-kpis"><div class="sim-kpi"><small>Başlangıç sermayesi</small><b>100.000 TL</b></div><div class="sim-kpi"><small>Bugünkü portföy değeri</small><b id="sim-value">—</b></div><div class="sim-kpi"><small>Net kâr / zarar</small><b id="sim-pnl">—</b></div><div class="sim-kpi"><small>Getiri</small><b id="sim-return">—</b></div></div><div class="sim-controls"><div class="muted" id="sim-status">Portföy hazırlanıyor…</div><button class="sim-button" id="sim-reset" type="button">Bugünkü sinyallerle yeniden başlat</button></div><div class="sim-table"><table><thead><tr><th>Hisse</th><th>Adet</th><th>Alış fiyatı</th><th>Son fiyat</th><th>Pozisyon değeri</th><th>K/Z</th></tr></thead><tbody id="sim-positions"><tr><td colspan="6">Veri bekleniyor</td></tr></tbody></table></div><div class="sim-note" id="sim-note">Kural: BIST hisselerinde 5 teknik koşuldan en az 4'ünü sağlayan en güçlü 5 AL adayı seçilir. Hisse başına en fazla 16.000 TL ayrılır; en az %20 nakit tutulur. İşlem başına varsayımsal %0,1 komisyon düşülür. Temettü, vergi ve kayma dahil değildir. Fiyatlar gecikmeli günlük kapanış olabilir. Portföy bu tarayıcıda saklanır; gerçek yatırım veya geriye dönük test değildir.</div></article>
-<article class="card span-12" id="signal-tracker"><div class="head"><h3>AL / SAT sinyal performansı</h3><span class="tag">1 · 5 · 20 işlem günü</span></div><div class="placeholder">Sistem yeni bir sinyal verdiğinde fiyatı başlangıç noktası olarak kaydeder. Sonraki işlem günlerinde performansı izler.</div><div class="signal-summary"><div class="signal-stat"><small>İzlenen sinyal</small><b id="sig-total">0</b></div><div class="signal-stat"><small>1 gün başarı</small><b id="sig-1d">—</b></div><div class="signal-stat"><small>5 gün başarı</small><b id="sig-5d">—</b></div><div class="signal-stat"><small>20 gün başarı</small><b id="sig-20d">—</b></div></div><div class="signal-actions"><div class="muted" id="sig-status">Henüz sinyal kaydı yok.</div><button class="sim-button" id="sig-clear" type="button">Sinyal geçmişini sıfırla</button></div><div class="signal-table"><table><thead><tr><th>Sinyal tarihi</th><th>Piyasa</th><th>Hisse</th><th>Karar</th><th>Başlangıç</th><th>1 gün</th><th>5 gün</th><th>20 gün</th></tr></thead><tbody id="sig-rows"><tr><td colspan="8">İlk sinyal bekleniyor.</td></tr></tbody></table></div><div class="signal-note">Başarı oranı: AL sinyalinde pozitif, SAT sinyalinde negatif fiyat değişimi başarılı sayılır. BEKLE sinyalleri başarı hesabına katılmaz. Takip, bu özellik açıldıktan sonra gözlenen günlük kapanışlarla başlar; geçmişe dönük veri uydurulmaz. Kayıt bu tarayıcıda tutulur, başka cihazla senkronize değildir. Komisyon, vergi ve temettü dahil değildir.</div></article><article class="card span-12"><div class="head"><h3>Hisse senedi haber akışı</h3><span class="tag">BIST ve ABD şirketleri</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></article>
+<article class="card span-12" id="signal-tracker"><div class="head"><h3>AL / SAT sinyal performansı</h3><span class="tag">1 · 5 · 20 · 60 işlem günü</span></div><div class="placeholder">Her AL / SAT sinyali, verinin geldiği kapanış fiyatıyla kaydedilir. Sonraki 1, 5, 20 ve 60 işlem günündeki fiyat değişimi ölçülür. BIST ve ABD sonuçları ayrı izlenir.</div><div class="signal-summary"><div class="signal-stat"><small>İzlenen sinyal</small><b id="sig-total">0</b></div><div class="signal-stat"><small>1 gün başarı</small><b id="sig-1d">—</b></div><div class="signal-stat"><small>5 gün başarı</small><b id="sig-5d">—</b></div><div class="signal-stat"><small>20 gün başarı</small><b id="sig-20d">—</b></div><div class="signal-stat"><small>60 gün başarı</small><b id="sig-60d">—</b></div><div class="signal-stat"><small>BIST · 20 gün başarı</small><b id="sig-bist-20d">—</b></div><div class="signal-stat"><small>ABD · 20 gün başarı</small><b id="sig-us-20d">—</b></div><div class="signal-stat"><small>20 gün ort. yönsel getiri</small><b id="sig-avg-20d">—</b></div></div><div class="signal-actions"><div class="muted" id="sig-status">Henüz sinyal kaydı yok.</div><button class="sim-button" id="sig-clear" type="button">Sinyal geçmişini sıfırla</button></div><div class="signal-table"><table><thead><tr><th>Sinyal tarihi</th><th>Piyasa</th><th>Hisse</th><th>Karar</th><th>Başlangıç</th><th>1 gün</th><th>5 gün</th><th>20 gün</th><th>60 gün</th></tr></thead><tbody id="sig-rows"><tr><td colspan="9">İlk sinyal bekleniyor.</td></tr></tbody></table></div><div class="signal-note">Başarı oranı: AL sinyalinde pozitif, SAT sinyalinde negatif fiyat değişimi başarılı sayılır. BEKLE sinyalleri başarı hesabına katılmaz. Ortalama yönsel getiri, SAT sinyallerinde fiyat değişiminin işareti ters çevrilerek hesaplanır. 60 günlük ölçüm için 60 sonraki işlem günü gerekir. Kayıt bu tarayıcıda tutulur; sunucuya senkronize değildir. Komisyon, vergi ve temettü dahil değildir.</div></article><article class="card span-12"><div class="head"><h3>Hisse senedi haber akışı</h3><span class="tag">BIST ve ABD şirketleri</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></article>
 </section><footer id="data-footer">Kaynak ve son işlem zamanı hisse bazında gösterilir. Veriler üçüncü taraf sağlayıcılardan alınır; gecikme olabilir. Yatırım tavsiyesi değildir.</footer>
 </main>
 <script>
@@ -134,9 +134,11 @@ function captureSignals(ai,m){
   if(!['AL','SAT','BEKLE'].includes(action))return;
   const asset=String(r.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
   const stock=all.find(x=>String(x.symbol||'').toUpperCase()===asset||String(x.symbol||'').toUpperCase().replace('.IS','')===asset);
-  const price=signalPrice(stock);if(!stock||price===null||price<=0)return;
+  const price=signalPrice(stock);
+  if(!stock||stock.identityValid!==true||price===null||price<=0)return;
   const date=stock.time?new Date(stock.time).toISOString().slice(0,10):'';
-  if(!date)return;
+  const age=Date.now()-Date.parse(stock.time||'');
+  if(!date||!Number.isFinite(age)||age< -3600000||age>10*86400000)return;
   const id=[stock.symbol,action,date].join('|');if(seen.has(id))return;
   rows.push({id,date,market:String(stock.symbol).endsWith('.IS')?'BIST':'ABD',symbol:stock.symbol,name:stock.name||r.companyName||'',action,entry:price,currency:stock.currency||(String(stock.symbol).endsWith('.IS')?'TRY':'USD'),reason:String(r.reason||''),observations:[{date,price}]});
   seen.add(id);
@@ -149,12 +151,12 @@ function updateSignalMarks(m){
  rows.forEach(signal=>{
   const stock=all.get(signal.symbol);
   if(!stock)return;
-  // Fiyat geçmişi sunucudan geldiği için kullanıcı uygulamayı her gün açmasa da işlem günleri tamamlanabilir.
   if(Array.isArray(stock.priceHistory)&&stock.priceHistory.length){
-   const later=stock.priceHistory
-    .filter(bar=>bar&&bar.time&&Number.isFinite(Number(bar.price))&&new Date(bar.time).toISOString().slice(0,10)>signal.date)
-    .map(bar=>({date:new Date(bar.time).toISOString().slice(0,10),price:Number(bar.price)}))
-    .sort((a,b)=>a.date.localeCompare(b.date));
+   const history=stock.priceHistory.filter(bar=>bar&&bar.time&&Number.isFinite(Number(bar.price))).map(bar=>({date:new Date(bar.time).toISOString().slice(0,10),price:Number(bar.price)})).sort((a,b)=>a.date.localeCompare(b.date));
+   const firstDate=history[0]?.date;
+   if(firstDate&&signal.date<firstDate){signal.historyWindowIncomplete=true;signal.observations=[{date:signal.date,price:signal.entry}];changed=true;return;}
+   signal.historyWindowIncomplete=false;
+   const later=history.filter(bar=>bar.date>signal.date);
    const next=[{date:signal.date,price:signal.entry},...later];
    if(JSON.stringify(next)!==JSON.stringify(signal.observations||[])){signal.observations=next;changed=true;}
    return;
@@ -170,6 +172,7 @@ function updateSignalMarks(m){
  if(changed)saveSignals(rows);
 }
 function signalOutcome(signal,n){
+ if(signal.historyWindowIncomplete)return 'Veri penceresi yetersiz';
  const mark=(signal.observations||[])[n];
  if(!mark)return 'Bekleniyor';
  const pct=(mark.price/signal.entry-1)*100;
@@ -179,21 +182,35 @@ function signalOutcome(signal,n){
 function renderSignalTracker(){
  const rows=readSignals().sort((a,b)=>b.date.localeCompare(a.date));
  put('sig-total',String(rows.length));
- [1,5,20].forEach(n=>{
-  const eligible=rows.filter(x=>['AL','SAT'].includes(x.action)&&signalOutcome(x,n)!=='Bekleniyor');
+ const hitRate=(subset,n)=>{
+  const eligible=subset.filter(x=>['AL','SAT'].includes(x.action)&&typeof signalOutcome(x,n)==='object');
   const wins=eligible.filter(x=>signalOutcome(x,n).directional).length;
-  put('sig-'+n+'d',eligible.length?fmt(wins/eligible.length*100,1)+'% ('+wins+'/'+eligible.length+')':'—');
- });
+  return eligible.length?fmt(wins/eligible.length*100,1)+'% ('+wins+'/'+eligible.length+')':'—';
+ };
+ [1,5,20,60].forEach(n=>put('sig-'+n+'d',hitRate(rows,n)));
+ put('sig-bist-20d',hitRate(rows.filter(x=>x.market==='BIST'),20));
+ put('sig-us-20d',hitRate(rows.filter(x=>x.market==='ABD'),20));
+ const completed20=rows.filter(x=>['AL','SAT'].includes(x.action)&&typeof signalOutcome(x,20)==='object');
+ const directionalReturns=completed20.map(x=>{const o=signalOutcome(x,20);return x.action==='SAT'?-o.pct:o.pct;});
+ const avg20=directionalReturns.length?directionalReturns.reduce((a,b)=>a+b,0)/directionalReturns.length:null;
+ put('sig-avg-20d',avg20===null?'—':(avg20>=0?'+':'')+fmt(avg20)+'% ('+directionalReturns.length+')');
  const body=document.getElementById('sig-rows');if(!body)return;body.innerHTML='';
  rows.slice(0,40).forEach(x=>{
   const tr=document.createElement('tr');
-  const outcome=n=>{const o=signalOutcome(x,n);return o==='Bekleniyor'?'Bekleniyor':(o.pct>=0?'+':'')+fmt(o.pct)+'%';};
-  const vals=[x.date,x.market,String(x.name||x.symbol)+' ('+x.symbol.replace('.IS','')+')',x.action,fmt(x.entry)+' '+(x.currency||''),outcome(1),outcome(5),outcome(20)];
-  vals.forEach((v,i)=>{const td=document.createElement('td');td.textContent=v;if(i===3)td.className=x.action==='AL'?'sim-positive':x.action==='SAT'?'sim-negative':'';if(i>=5){const o=signalOutcome(x,[1,5,20][i-5]);if(o!=='Bekleniyor')td.className=o.directional?'sim-positive':'sim-negative';}tr.append(td);});body.append(tr);
+  const outcome=n=>{const o=signalOutcome(x,n);return typeof o!=='object'?o:(o.pct>=0?'+':'')+fmt(o.pct)+'%';};
+  const vals=[x.date,x.market,String(x.name||x.symbol)+' ('+x.symbol.replace('.IS','')+')',x.action,fmt(x.entry)+' '+(x.currency||''),outcome(1),outcome(5),outcome(20),outcome(60)];
+  vals.forEach((v,i)=>{
+   const td=document.createElement('td');td.textContent=v;
+   if(i===3)td.className=x.action==='AL'?'sim-positive':x.action==='SAT'?'sim-negative':'';
+   if(i>=5){const o=signalOutcome(x,[1,5,20,60][i-5]);if(typeof o==='object')td.className=o.directional?'sim-positive':'sim-negative';}
+   tr.append(td);
+  });
+  body.append(tr);
  });
- if(!rows.length)body.innerHTML='<tr><td colspan="8">Henüz yeni AL / SAT sinyali kaydedilmedi. Yeni günlük teknik AL / SAT sinyalleri geldikçe kayıt başlayacak.</td></tr>';
- const pending=rows.filter(x=>['AL','SAT'].includes(x.action)&&[1,5,20].some(n=>signalOutcome(x,n)==='Bekleniyor')).length;
- put('sig-status','Son 40 sinyal gösteriliyor · '+pending+' sinyalin takip süreci devam ediyor · Yerel kayıt');
+ if(!rows.length)body.innerHTML='<tr><td colspan="9">Henüz yeni AL / SAT sinyali kaydedilmedi. Yeni günlük teknik AL / SAT sinyalleri geldikçe kayıt başlayacak.</td></tr>';
+ const pending=rows.filter(x=>['AL','SAT'].includes(x.action)&&[1,5,20,60].some(n=>signalOutcome(x,n)==='Bekleniyor')).length;
+ const incomplete=rows.filter(x=>x.historyWindowIncomplete).length;
+ put('sig-status','Son 40 sinyal gösteriliyor · '+pending+' sinyalin takip süreci devam ediyor · '+incomplete+' eski sinyalde 70 günlük veri penceresi yetersiz · Yerel kayıt');
 }
 
 async function load(){try{const r=await fetch('/api/dashboard',{cache:'no-store'});if(!r.ok)throw Error('dashboard');const d=await r.json(),m=d.market||{};const incomingAi=d.aiAnalysis;if(incomingAi&&['ok','fallback'].includes(incomingAi.status))captureSignals(incomingAi,m);currentMarket=m;updateSignalMarks(m);renderSignalTracker();for(const k of ['bist100','sp500','nasdaq']){const x=m[k];put(k,x?.ok?fmt(x.price):'—');put(k+'-meta',x?.ok?((x.change>=0?'+':'')+fmt(x.change)+'% · '+meta(x)):'Kaynak şu an veri vermiyor');}renderMovers('bist-gainers',m.bistMovers?.gainers);renderMovers('bist-losers',m.bistMovers?.losers);renderMovers('us-gainers',m.usMovers?.gainers);renderMovers('us-losers',m.usMovers?.losers);put('bist-coverage','Veri '+(m.bistMovers?.coverage||0)+'/'+(m.bistMovers?.total||0));put('us-coverage','Veri '+(m.usMovers?.coverage||0)+'/'+(m.usMovers?.total||0));renderTable(m);renderAi(d.aiAnalysis,m);renderDataQuality(d.dataQuality);renderSimulation(m);const news=document.getElementById('news-list');news.innerHTML='';(d.news||[]).forEach(n=>{const item=document.createElement('div');item.className='newsitem';const a=document.createElement('a');a.href=n.link;a.target='_blank';a.rel='noopener noreferrer';a.textContent=n.translatedTitle||n.title;const sm=document.createElement('small');sm.textContent=(n.translatedSummary||n.summary||'')+' · '+n.source+' · '+(n.published||'Tarih yok');item.append(a,sm);news.append(item);});if(!d.news?.length)news.innerHTML='<div class="empty">Hisse odaklı haber bulunamadı.</div>';put('data-footer','Son veri kontrolü: '+new Date(d.updatedAt).toLocaleString('tr-TR')+' · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.');}catch(e){put('data-footer','Veri bağlantısı hazırlanıyor; kısa süre sonra yeniden denenecek.');}}
