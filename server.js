@@ -1247,11 +1247,39 @@ function parseInstitutionHtml(source,html){
   }
   return rows;
 }
+async function enrichInstitutionPdf(row){
+  if(!/\.pdf(?:$|\?)/i.test(row.url))return row;
+  try{
+    const text=await fetchText('https://r.jina.ai/'+row.url);
+    const plain=String(text||'').slice(0,160000);
+    const rating=plain.match(/(?:tavsiye|öneri|rating|recommendation)\s*[:：-]\s*(AL|SAT|TUT|BUY|SELL|HOLD|OVERWEIGHT|UNDERWEIGHT|NEUTRAL)\b/i);
+    const target=plain.match(/(?:hedef fiyat|target price|price target|12-month price target)\s*[:：-]?\s*(?:TRY|TL|USD|\$|₺)?\s*([0-9][0-9.,]*)/i);
+    const stop=plain.match(/(?:zarar durdur|stop loss)\s*[:：-]?\s*(?:TRY|TL|USD|\$|₺)?\s*([0-9][0-9.,]*)/i);
+    const horizon=plain.match(/(?:vade|horizon|investment period)\s*[:：-]\s*([^\n.]{2,35})/i);
+    const actionMap={AL:'AL',BUY:'AL',OVERWEIGHT:'AL',SELL:'SAT',SAT:'SAT',UNDERWEIGHT:'SAT',HOLD:'TUT',TUT:'TUT',NEUTRAL:'TUT'};
+    if(rating)row.action=actionMap[rating[1].toUpperCase()]||row.action;
+    const number=m=>m?Number(m[1].replace(/,/g,'')):null;
+    if(target)row.targetPrice=number(target);
+    if(stop)row.stopPrice=number(stop);
+    if(horizon)row.horizon=horizon[1].trim();
+    row.pdfTextExtracted=true;
+    row.contentType='PDF metni tarandı';
+    row.extractionNote='Alanlar yalnızca PDF metnindeki açık etiketlerden çıkarıldı';
+  }catch(error){
+    row.pdfTextExtracted=false;
+    row.extractionNote='PDF bağlantısı bulundu; metin otomatik okunamadı';
+  }
+  return row;
+}
 async function fetchInstitutionResearch(source){
   const out=[];let pageOk=false,rssOk=false;
   try{
     const html=await fetchText(source.researchUrl);
-    out.push(...parseInstitutionHtml(source,html));pageOk=true;
+    const pageRows=parseInstitutionHtml(source,html);pageOk=true;
+    const pdfRows=pageRows.filter(x=>x.contentType==='PDF raporu').slice(0,2);
+    const pdfEnriched=await Promise.all(pdfRows.map(enrichInstitutionPdf));
+    const enrichedByUrl=new Map(pdfEnriched.map(x=>[x.url,x]));
+    out.push(...pageRows.map(x=>enrichedByUrl.get(x.url)||x));
   }catch(error){console.warn('[institutional] '+source.name+' official page failed:',String(error&&error.message||error).slice(0,100));}
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   try{
