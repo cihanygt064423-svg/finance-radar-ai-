@@ -622,7 +622,11 @@ function guardRecommendations(recommendations,market) {
 
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   const apiKey=process.env.GEMINI_API_KEY;
-  if(!apiKey) return {...ruleBased,status:'fallback',lastAttemptError:'GEMINI_API_KEY Render ortam değişkeninde tanımlı değil.'};
+  if(!apiKey) {
+    console.warn('[ai] Gemini key missing: GEMINI_API_KEY is not configured');
+    return {...ruleBased,status:'fallback',lastAttemptError:'GEMINI_API_KEY Render ortam değişkeninde tanımlı değil.'};
+  }
+  console.log('[ai] Gemini request started; model=gemini-4-hydrogen; keyConfigured=true');
   const compact=x=>({
     symbol:x.symbol,name:x.name,close:x.price,change1d:x.change1d,change5d:x.change5d,
     rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,volumeRatio:x.volumeRatio,
@@ -657,10 +661,15 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     const body=await response.json().catch(()=>({}));
     if(!response.ok) {
       const detail=String(body.error&&body.error.message||'Gemini API HTTP '+response.status).slice(0,220);
+      console.warn('[ai] Gemini API rejected request; HTTP '+response.status+'; '+detail);
       return {...ruleBased,status:'fallback',lastAttemptError:detail};
     }
     const textValue=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\n').trim();
-    if(!textValue) return {...ruleBased,status:'fallback',lastAttemptError:'Gemini yanıtı boş veya metin içermiyor.'};
+    if(!textValue) {
+      console.warn('[ai] Gemini response contained no text; finishReason='+(body.candidates&&body.candidates[0]&&body.candidates[0].finishReason||'unknown'));
+      return {...ruleBased,status:'fallback',lastAttemptError:'Gemini yanıtı boş veya metin içermiyor.'};
+    }
+    console.log('[ai] Gemini response successful; characters='+textValue.length);
     return {
       status:'ok',
       headline:'Gemini AI · günlük piyasa değerlendirmesi',
@@ -672,7 +681,9 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       recommendations:ruleBased.recommendations||[]
     };
   } catch(error) {
-    return {...ruleBased,status:'fallback',lastAttemptError:String(error&&error.message||error).slice(0,220)};
+    const detail=String(error&&error.message||error).slice(0,220);
+    console.warn('[ai] Gemini request failed: '+detail);
+    return {...ruleBased,status:'fallback',lastAttemptError:detail};
   }
 }
 
