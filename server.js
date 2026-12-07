@@ -203,11 +203,8 @@ function applyDataCedarChecks(market) {
       x.independentPriceCheck=check||null;
     }
   }
-  // Doğrulama tamamlandığında DataCedar'da kapanış barı bulunmayan sembolleri takip evreninden çıkar.
-  if(dataCedarStatus.state==='completed') {
-    market.bistStockChecks=(market.bistStockChecks||[]).filter(x=>dataCedarChecks.get(x.symbol)?.verified===true);
-    market.usStockChecks=(market.usStockChecks||[]).filter(x=>dataCedarChecks.get(x.symbol)?.verified===true);
-  }
+  // Bağımsız fiyat doğrulaması eksik sembolleri takip evreninden silme.
+  // Sembol ekranda kalır; guardRecommendations doğrulama yoksa AL/SAT kararını BEKLE'ye çevirir.
   market.bistStocks=(market.bistStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
   market.usStocks=(market.usStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
   market.stocks=market.bistStocks;
@@ -560,7 +557,7 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
   return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. BIST AL etiketleri, üç yıllık bağımsız testte mevcut AL stratejileri güvenilir sonuç vermediği için geçici olarak BEKLE durumuna çevrilir. Yalnızca son 120 saat içinde kapanış verisi bulunan ve otomatik öneriye uygun hisseler öneri havuzuna alınır. Özel pazar veya VBTS/VBMS tedbirleri ilgili hissede ayrıca belirtilir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations:guardRecommendations(recommendations,market)};
 }
 function rankStocksForAi(rows,limit=20) {
-  const usable=(rows||[]).filter(x=>x&&x.ok!==false&&x.independentPriceVerified===true&&x.identityValid===true&&x.securityTypeVerified===true&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
+  const usable=(rows||[]).filter(x=>x&&x.ok!==false&&x.identityValid===true&&x.securityTypeVerified===true&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
   const score=x=>(x.price>x.sma20?2:0)+(x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50?2:0)+(x.rsi14>=50&&x.rsi14<=68?1:0)+(x.change5d>0?1:0)+(x.volumeRatio>=1?1:0);
   const strong=[...usable].sort((a,b)=>score(b)-score(a)||(b.change5d||0)-(a.change5d||0)).slice(0,Math.ceil(limit*0.65));
   const weak=[...usable].sort((a,b)=>score(a)-score(b)||(a.change5d||0)-(b.change5d||0)).slice(0,Math.floor(limit*0.35));
@@ -672,9 +669,9 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     'ÇIKTIYI SADECE geçerli JSON olarak döndür; Markdown kod çiti veya JSON dışı açıklama ekleme.',
     'JSON şeması: {"analysis":"Türkçe günlük piyasa analizi metni","recommendations":[{"asset":"verideki BIST sembolü","action":"AL veya BEKLE veya SAT","confidence":0-100,"reason":"yalnızca verilen verilere dayalı kısa gerekçe"}]}.',
     'analysis alanında şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
-    'recommendations alanında yalnızca JSON içindeki BIST hisselerinden en fazla 5 sembol seç. Sembolü tam olarak verideki gibi yaz. Her sembol için AL, BEKLE veya SAT kararı ver. Yalnızca birden fazla gösterge aynı yönde güçlü ve tutarlıysa AL kullan; emin değilsen BEKLE. SAT yalnızca açık zayıflık varsa.',
+    'recommendations alanında yalnızca JSON içindeki BIST hisselerinden en fazla 5 sembol seç. Sembolü tam olarak verideki gibi yaz. Her sembol için AL, BEKLE veya SAT kararı ver. Her hisse için açık ve somut bir karar üret; AL yalnızca göstergeler güçlü ve tutarlıysa, SAT açık teknik zayıflık varsa, diğer durumlarda BEKLE. Fiyat teyidi yoksa mutlaka BEKLE.',
     'Bu öneriler yalnızca sanal portföy stratejisini ölçmek içindir; gerçek emir veya kişisel yatırım tavsiyesi değildir. Kesin getiri, başarı olasılığı, garanti, uydurma hedef/stop fiyatı verme.',
-    'Yalnızca independentPriceVerified=true, identityValid=true, securityTypeVerified=true olan hisseleri öner. Bu şartları sağlamayanları dışarıda bırak. securityTypeSource alanı, tür doğrulamasının Yahoo quoteType veya önceden tanımlı hisse evreni eşleşmesiyle yapıldığını belirtir.',
+    'identityValid=true ve securityTypeVerified=true olan BIST hisselerini değerlendir. independentPriceVerified=false ise hisseyi yine analiz et ancak kararını kesinlikle BEKLE ver; bağımsız fiyat teyidi olmayan hisse için AL veya SAT üretme. Bu durumda gerekçede fiyat teyidinin eksik olduğunu açıkça yaz.',
     'Her hisse için yalnızca verilen sayısal göstergeleri kullan. Dış haberlerden veya ezberinden fiyat, RSI, SMA, yüzde değişim, şirket olayı ve tedbir bilgisi ekleme. Haber başlığı JSON içinde yoksa o haberden söz etme.',
     'Fiyat kapanışının bağımsız kaynağı, tarihi ve farkı JSON içinde verilmiştir; doğrulama işaretini kesinlikle değiştirme.',
     'Günlük kapanış verisi olduğunu ve bunun kişisel yatırım tavsiyesi olmadığını belirt.',
