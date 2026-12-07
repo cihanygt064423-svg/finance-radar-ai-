@@ -129,6 +129,7 @@ let dataCedarStatus = {
 let dataCedarRunning = false;
 let dataCedarLastRun = 0;
 const dataCedarChecks = new Map();
+let dataCedarPromise = null;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function dataCedarSid(x) {
@@ -542,7 +543,7 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
   return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. BIST AL etiketleri, üç yıllık bağımsız testte mevcut AL stratejileri güvenilir sonuç vermediği için geçici olarak BEKLE durumuna çevrilir. Yalnızca son 120 saat içinde kapanış verisi bulunan ve otomatik öneriye uygun hisseler öneri havuzuna alınır. Özel pazar veya VBTS/VBMS tedbirleri ilgili hissede ayrıca belirtilir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations:guardRecommendations(recommendations,market)};
 }
 function rankStocksForAi(rows,limit=20) {
-  const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
+  const usable=(rows||[]).filter(x=>x&&x.ok!==false&&x.independentPriceVerified===true&&x.identityValid===true&&x.securityTypeVerified===true&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
   const score=x=>(x.price>x.sma20?2:0)+(x.sma50!==null&&x.sma50!==undefined&&x.price>x.sma50?2:0)+(x.rsi14>=50&&x.rsi14<=68?1:0)+(x.change5d>0?1:0)+(x.volumeRatio>=1?1:0);
   const strong=[...usable].sort((a,b)=>score(b)-score(a)||(b.change5d||0)-(a.change5d||0)).slice(0,Math.ceil(limit*0.65));
   const weak=[...usable].sort((a,b)=>score(a)-score(b)||(a.change5d||0)-(b.change5d||0)).slice(0,Math.floor(limit*0.35));
@@ -627,10 +628,18 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     return {...ruleBased,status:'fallback',lastAttemptError:'GEMINI_API_KEY Render ortam değişkeninde tanımlı değil.'};
   }
   console.log('[ai] Gemini request started; model=gemini-4-hydrogen; keyConfigured=true');
+  if(dataCedarStatus.state!=='completed') {
+    console.warn('[ai] blocked: independent price verification is not complete; state='+dataCedarStatus.state);
+    return {...ruleBased,status:'fallback',headline:'AI raporu beklemede · bağımsız fiyat doğrulaması tamamlanmadı',text:'Gemini analizi üretilmedi. Önce takip evrenindeki fiyatların bağımsız kapanış kontrolü tamamlanmalı.'};
+  }
   const compact=x=>({
     symbol:x.symbol,name:x.name,close:x.price,change1d:x.change1d,change5d:x.change5d,
     rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,volumeRatio:x.volumeRatio,
     atr14:x.atr14,time:x.time,identityValid:x.identityValid,
+    securityTypeVerified:x.securityTypeVerified,quoteType:x.quoteType||null,
+    independentPriceVerified:x.independentPriceVerified===true,
+    independentClose:x.independentPriceCheck&&x.independentPriceCheck.externalClose,
+    independentDate:x.independentPriceCheck&&x.independentPriceCheck.externalDate,
     recommendationEligible:x.recommendationEligible,marketWarning:x.marketWarning
   });
   const snapshot={
@@ -645,7 +654,9 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     'Yalnızca aşağıdaki JSON verisini kullan. Webden bilgi uydurma; veri içinde olmayan fiyat, haber, bilanço, hedef fiyat veya olay ekleme.',
     'Türkçe, kısa ama analitik bir günlük değerlendirme yaz. Şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
     'Endeks yönü, hisselerin RSI/momentum/hacim ve SMA konumları arasındaki uyumu veya çelişkiyi yorumla.',
-    'Hisse isimlerini yalnızca verilen sembol ve şirket adlarıyla yaz. Verisi eksik veya kimliği doğrulanmamış hisseyi aday gibi sunma.',
+    'Yalnızca JSON içinde independentPriceVerified=true, identityValid=true ve securityTypeVerified=true olan hisseleri yorumla. Bu şartları sağlayan hisse yoksa açıkça hisse bazlı teknik doğrulama yapılamadığını yaz; başka hisse ekleme.',
+    'Her hisse için yalnızca verilen sayısal göstergeleri kullan. Dış haberlerden veya ezberinden fiyat, RSI, SMA, yüzde değişim, şirket olayı ve tedbir bilgisi ekleme. Haber başlığı JSON içinde yoksa o haberden söz etme.',
+    'Fiyat kapanışının bağımsız kaynağı, tarihi ve farkı JSON içinde verilmiştir; doğrulama işaretini kesinlikle değiştirme.',
     'Kesin AL/SAT emri, garanti, başarı olasılığı veya uydurma hedef/stop fiyatı verme. Teknik görünümü senaryo ve risk olarak anlat.',
     'Günlük kapanış verisi olduğunu ve bunun kişisel yatırım tavsiyesi olmadığını belirt.',
     'Veri:',
@@ -811,11 +822,16 @@ async function allData() {
   applyDataCedarChecks(market);
   const verificationUniverse=[...bistResults,...usResults];
   if(process.env.DATACEDAR_API_KEY&&!dataCedarRunning&&Date.now()-dataCedarLastRun>=6*60*60*1000) {
-    runDataCedarVerification(verificationUniverse).catch(err=>console.warn('[datacedar] worker error:',String(err&&err.message||err).slice(0,120)));
+    dataCedarPromise=runDataCedarVerification(verificationUniverse).catch(err=>console.warn('[datacedar] worker error:',String(err&&err.message||err).slice(0,120))).finally(()=>{dataCedarPromise=null;});
   }
   const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   mapLimit(news,3,translateNewsItem).then(async translatedNews=>{
     if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
+    if(dataCedarPromise) await dataCedarPromise;
+    applyDataCedarChecks(market);
+    if(dataCedarStatus.state==='completed') {
+      console.log('[ai] independent verification gate passed '+dataCedarStatus.verified+'/'+dataCedarStatus.total+'; unverified symbols excluded');
+    }
     await maybeRunDailyAi(market,{},translatedNews,analysis);
   }).catch(err=>console.warn('[news/ai] equity background task failed:',String(err&&err.message||err).slice(0,140)));
   if(!latestAiAnalysis||!['ok','stale'].includes(latestAiAnalysis.status)) latestAiAnalysis=buildQuantFallback(market,'Ücretsiz teknik tarama · günlük kapanış verileri.');
