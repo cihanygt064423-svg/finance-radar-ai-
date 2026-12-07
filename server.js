@@ -652,34 +652,46 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent',{
-      method:'POST',
-      headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1200}}),
-      signal:AbortSignal.timeout(35000)
-    });
-    const body=await response.json().catch(()=>({}));
-    if(!response.ok) {
-      const detail=String(body.error&&body.error.message||'Gemini API HTTP '+response.status).slice(0,220);
-      console.warn('[ai] Gemini API rejected request; HTTP '+response.status+'; '+detail);
-      return {...ruleBased,status:'fallback',lastAttemptError:detail};
+    const models=['gemini-4-hydrogen','gemini-3.6-flash','gemini-3.5-flash-lite'];
+    let lastError='Gemini API yanıt vermedi.';
+    for(const model of models) {
+      console.log('[ai] Gemini request attempt; model='+model);
+      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+        method:'POST',
+        headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1200}}),
+        signal:AbortSignal.timeout(35000)
+      });
+      const body=await response.json().catch(()=>({}));
+      if(!response.ok) {
+        const detail=String(body.error&&body.error.message||'Gemini API HTTP '+response.status).slice(0,220);
+        console.warn('[ai] Gemini API rejected model='+model+'; HTTP '+response.status+'; '+detail);
+        lastError=detail;
+        if([429,500,502,503,504].includes(response.status)) continue;
+        return {...ruleBased,status:'fallback',lastAttemptError:detail};
+      }
+      const textValue=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\\n').trim();
+      if(!textValue) {
+        const detail='Gemini yanıtı boş veya metin içermiyor.';
+        console.warn('[ai] Gemini response contained no text; model='+model+'; finishReason='+(body.candidates&&body.candidates[0]&&body.candidates[0].finishReason||'unknown'));
+        lastError=detail;
+        continue;
+      }
+      console.log('[ai] Gemini response successful; model='+model+'; characters='+textValue.length);
+      return {
+        status:'ok',
+        headline:'Gemini AI · günlük piyasa değerlendirmesi',
+        text:textValue.slice(0,10000),
+        source:'Google Gemini API · ücretsiz katman · '+model,
+        updatedAt:new Date().toISOString(),
+        model,
+        freeAnalysis:ruleBased,
+        recommendations:ruleBased.recommendations||[]
+      };
     }
-    const textValue=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\n').trim();
-    if(!textValue) {
-      console.warn('[ai] Gemini response contained no text; finishReason='+(body.candidates&&body.candidates[0]&&body.candidates[0].finishReason||'unknown'));
-      return {...ruleBased,status:'fallback',lastAttemptError:'Gemini yanıtı boş veya metin içermiyor.'};
-    }
-    console.log('[ai] Gemini response successful; characters='+textValue.length);
-    return {
-      status:'ok',
-      headline:'Gemini AI · günlük piyasa değerlendirmesi',
-      text:textValue.slice(0,10000),
-      source:'Google Gemini API · ücretsiz katman · gemini-4-hydrogen',
-      updatedAt:new Date().toISOString(),
-      model:'gemini-4-hydrogen',
-      freeAnalysis:ruleBased,
-      recommendations:ruleBased.recommendations||[]
-    };
+    console.warn('[ai] all free Gemini models failed: '+lastError);
+    return {...ruleBased,status:'fallback',lastAttemptError:lastError};
+
   } catch(error) {
     const detail=String(error&&error.message||error).slice(0,220);
     console.warn('[ai] Gemini request failed: '+detail);
