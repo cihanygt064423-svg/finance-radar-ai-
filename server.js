@@ -902,11 +902,21 @@ async function handleTelegramUpdate(update) {
 }
 async function configureTelegramWebhook() {
   if(!telegramToken)return;
-  try {
-    const url='https://finance-radar-ai.onrender.com'+telegramWebhookPath;
-    const result=await telegramApi('setWebhook',{url,allowed_updates:['message']});
-    console.log('[telegram] webhook configured:',!!result);
-  } catch(error) { console.warn('[telegram] webhook setup failed:',String(error&&error.message||error).slice(0,120)); }
+  const url='https://finance-radar-ai.onrender.com'+telegramWebhookPath;
+  const delays=[0,3000,8000,15000,30000];
+  for(let attempt=0;attempt<delays.length;attempt++) {
+    if(delays[attempt]) await wait(delays[attempt]);
+    try {
+      const result=await telegramApi('setWebhook',{url,allowed_updates:['message']});
+      console.log('[telegram] webhook configured:',!!result,'attempt:',attempt+1);
+      return;
+    } catch(error) {
+      const cause=error&&error.cause;
+      const detail=[error&&error.message,cause&&cause.code,cause&&cause.message].filter(Boolean).join(' | ').slice(0,220);
+      console.warn('[telegram] webhook setup attempt '+(attempt+1)+'/'+delays.length+' failed:',detail);
+    }
+  }
+  console.error('[telegram] webhook setup exhausted; check outbound access to api.telegram.org and TELEGRAM_BOT_TOKEN');
 }
 
 const server=http.createServer(async(req,res)=>{
