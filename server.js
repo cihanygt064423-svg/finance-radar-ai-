@@ -64,6 +64,19 @@ async function yahoo(symbol) {
 }
 async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
 
+async function safeGramGold() {
+  try {
+    return await cached('macro:gram-gold',async()=>{
+      const j=await fetchJson('https://turkishlirarates.com/data/v1/rates.json');
+      const rows=j&&j.market&&j.market.gold_silver||[];
+      const x=rows.find(v=>String(v.code||'').toUpperCase()==='XAU_GRAM');
+      if(!x||!Number.isFinite(Number(x.sell))) throw new Error('Gram altın verisi yok');
+      return {ok:true,price:Number(x.sell),change:Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'TurkishLiraRates · serbest piyasa satış'};
+    },60000);
+  } catch(e) { return {ok:false,error:'Gram altın verisi şu an alınamıyor'}; }
+}
+
+
 async function yahooStock(symbol) {
   return cached('stock:'+symbol,async()=>{
     const url='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(symbol)+'?range=3y&interval=1d';
@@ -853,10 +866,11 @@ async function allData() {
     ['AAPL','Apple'],['ABBV','AbbVie'],['ABT','Abbott'],['ACN','Accenture'],['ADBE','Adobe'],['AIG','American International Group'],['AMD','AMD'],['AMGN','Amgen'],['AMT','American Tower'],['AMZN','Amazon'],['AVGO','Broadcom'],['AXP','American Express'],['BA','Boeing'],['BAC','Bank of America'],['BNY','BNY'],['BKNG','Booking Holdings'],['BLK','BlackRock'],['BMY','Bristol Myers Squibb'],['C','Citigroup'],['CAT','Caterpillar'],['CHTR','Charter Communications'],['CL','Colgate-Palmolive'],['CMCSA','Comcast'],['COF','Capital One'],['COP','ConocoPhillips'],['COST','Costco'],['CRM','Salesforce'],['CSCO','Cisco'],['CVS','CVS Health'],['CVX','Chevron'],['DHR','Danaher'],['DIS','Disney'],['DOW','Dow'],['DUK','Duke Energy'],['EMR','Emerson Electric'],['EXC','Exelon'],['F','Ford'],['FDX','FedEx'],['GD','General Dynamics'],['GE','GE Aerospace'],['GEV','GE Vernova'],['GILD','Gilead Sciences'],['GM','General Motors'],['GOOGL','Alphabet'],['GOOG','Alphabet Class C'],['HONA','Honeywell Aerospace'],['HON','Honeywell Technologies'],['GS','Goldman Sachs'],['HD','Home Depot'],['IBM','IBM'],['INTC','Intel'],['JNJ','Johnson & Johnson'],['JPM','JPMorgan Chase'],['KHC','Kraft Heinz'],['KO','Coca-Cola'],['LIN','Linde'],['LLY','Eli Lilly'],['LMT','Lockheed Martin'],['LOW','Lowe’s'],['MA','Mastercard'],['MCD','McDonald’s'],['MDLZ','Mondelez'],['MDT','Medtronic'],['META','Meta Platforms'],['MMM','3M'],['MO','Altria'],['MRK','Merck'],['MS','Morgan Stanley'],['MSFT','Microsoft'],['NEE','NextEra Energy'],['NFLX','Netflix'],['NKE','Nike'],['NVDA','Nvidia'],['ORCL','Oracle'],['PEP','PepsiCo'],['PFE','Pfizer'],['PG','Procter & Gamble'],['PM','Philip Morris'],['QCOM','Qualcomm'],['RTX','RTX'],['SBUX','Starbucks'],['SCHW','Charles Schwab'],['SO','Southern Company'],['SPG','Simon Property Group'],['T','AT&T'],['TGT','Target'],['TMO','Thermo Fisher'],['TMUS','T-Mobile'],['TSLA','Tesla'],['TXN','Texas Instruments'],['UNH','UnitedHealth'],['UNP','Union Pacific'],['UPS','UPS'],['USB','U.S. Bancorp'],['V','Visa'],['VZ','Verizon'],['WFC','Wells Fargo'],['WMT','Walmart'],['XOM','Exxon Mobil']
   ].map(([symbol,name])=>({symbol,name}));
 
-  const [indexResults,bistResults,usResults,newsResults]=await Promise.all([
+  const [indexResults,bistResults,usResults,macroResults,newsResults]=await Promise.all([
     mapLimit(keys,3,k=>safeYahoo(symbols[k])),
     mapLimit(bistSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name,recommendationEligible:x.recommendationEligible,marketStatus:x.marketStatus,marketWarning:x.marketWarning})),
     mapLimit(usSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
+    Promise.all([safeYahoo('USDTRY=X'),safeYahoo('EURTRY=X'),safeYahoo('^VIX'),safeGramGold()]),
     Promise.allSettled([
       cached('rss:bloomberght-equity',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT'),300000),
       cached('rss:trt-ekonomi-equity',()=>rss('https://www.trthaber.com/ekonomi_articles.rss','TRT Haber'),300000),
@@ -876,6 +890,7 @@ async function allData() {
   const quoteTypeCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.quoteType||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
   console.log('[data-meta] BIST venues '+JSON.stringify(bistExchangeCounts)+'; currencies '+JSON.stringify(currencyCounts)+'; quote types '+JSON.stringify(quoteTypeCounts));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
+  ['usdtry','eurtry','vix','gramGold'].forEach((k,i)=>market[k]=macroResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
   market.usStockChecks=usResults;
