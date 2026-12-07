@@ -26,8 +26,8 @@ function refreshDashboard() {
   }).finally(() => { dashboardRefreshing = false; });
 }
 
-async function fetchText(url) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(10000), headers: { 'User-Agent': 'Mozilla/5.0 FinanceRadarAI/1.0', 'Accept': 'application/json,text/xml,text/csv,*/*' } });
+async function fetchText(url, timeoutMs=10000) {
+  const r = await fetch(url, { signal: AbortSignal.timeout(timeoutMs), headers: { 'User-Agent': 'Mozilla/5.0 FinanceRadarAI/1.0', 'Accept': 'application/json,text/xml,text/csv,*/*' } });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.text();
 }
@@ -1154,7 +1154,7 @@ const institutionSources = [
   {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',researchUrl:'https://www.garantibbvayatirim.com.tr/arastirma-raporlari',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
   {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',researchUrl:'https://www.akyatirim.com.tr/tr/raporlarimiz/ak-yatirim-onerileri',query:'site:akyatirim.com.tr hisse öneri model portföy'},
   {market:'TR',name:'Yapı Kredi Yatırım',domain:'ykyatirim.com.tr',researchUrl:'https://www.ykyatirim.com.tr/hizmetler/arastirma',query:'site:ykyatirim.com.tr hisse öneri hedef fiyat'},
-  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',researchUrl:'https://www.ziraatyatirim.com.tr/arastirma',extraResearchUrls:['https://service.ziraatyatirim.com.tr/hisse-oneri-portfoyu'],query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
+  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',researchUrl:'https://www.ziraatyatirim.com.tr/arastirma',extraResearchUrls:['https://www.ziraatyatirim.com.tr/hisse-oneri-portfoyu','https://service.ziraatyatirim.com.tr/hisse-oneri-portfoyu'],query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
   {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',researchUrl:'https://www.goldmansachs.com/insights',query:'site:goldmansachs.com equity research stock rating price target'},
   {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',researchUrl:'https://www.morganstanley.com/what-we-do/research',query:'site:morganstanley.com equity research stock rating price target'},
   {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',researchUrl:'https://www.jpmorgan.com/insights/research',query:'site:jpmorgan.com equity research stock rating price target'},
@@ -1292,7 +1292,7 @@ async function fetchInstitutionResearch(source){
   const out=[];let pageOk=false,rssOk=false;
   for(const pageUrl of [source.researchUrl,...(source.extraResearchUrls||[])]){
     try{
-      const html=await fetchText(pageUrl);
+      const html=await fetchText(pageUrl,25000);
       const pageSource={...source,researchUrl:pageUrl};
       const pageRows=parseInstitutionHtml(pageSource,html);pageOk=true;
       const pdfRows=pageRows.filter(x=>x.contentType==='PDF raporu').slice(0,2);
