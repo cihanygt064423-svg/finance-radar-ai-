@@ -665,7 +665,28 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const models=['gemini-3.5-flash-lite'];
+    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.0-flash'];
+    let models=preferredModels;
+    // Ask Gemini which models this API key can currently use; retain a known fallback list if discovery is unavailable.
+    try {
+      const catalogResponse=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{
+        headers:{'x-goog-api-key':apiKey},
+        signal:AbortSignal.timeout(10000)
+      });
+      if(catalogResponse.ok) {
+        const catalog=await catalogResponse.json();
+        const supported=new Set((catalog.models||[])
+          .filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent'))
+          .map(x=>String(x.name||'').replace(/^models\\//,'')));
+        const discovered=preferredModels.filter(x=>supported.has(x));
+        if(discovered.length) models=discovered;
+        console.log('[ai] Gemini model discovery; supported preferred models='+models.join(','));
+      } else {
+        console.warn('[ai] Gemini model discovery unavailable; HTTP '+catalogResponse.status+'; using fallback list');
+      }
+    } catch(error) {
+      console.warn('[ai] Gemini model discovery failed; using fallback list: '+String(error&&error.message||error).slice(0,120));
+    }
     let lastError='Gemini API yanıt vermedi.';
     for(const model of models) {
       console.log('[ai] Gemini request attempt; model='+model);
@@ -673,7 +694,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
         body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1600}}),
-        signal:AbortSignal.timeout(55000)
+        signal:AbortSignal.timeout(25000)
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok) {
