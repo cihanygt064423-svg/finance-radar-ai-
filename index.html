@@ -75,19 +75,13 @@
 <article class="card span-12" id="free-technical-card"><div class="head"><h3>ÜCRETSİZ TEKNİK TARAMA</h3><span class="tag" id="free-status">Kural tabanlı · ücretsiz</span></div><div id="free-headline" class="metric" style="font-size:15px">BIST ve ABD hisseleri analiz ediliyor</div><div id="free-text" class="placeholder ai-summary">Ücretsiz teknik tarama hazırlanıyor.</div><div id="free-meta" class="placeholder">SMA20/50 · RSI · momentum · hacim</div><div id="data-quality" class="placeholder">Veri kalitesi hesaplanıyor…</div><div id="free-recommendations"></div></article>
 <article class="card ai span-12" id="generative-ai-card"><div class="head"><h3>YAPAY ZEKÂ ANALİZİ</h3><span class="tag" id="ai-status">Gemini ücretsiz katman · bekleniyor</span></div><div id="ai-headline" class="metric" style="font-size:15px">Üretken AI piyasa değerlendirmesi hazırlanıyor</div><div id="ai-text" class="placeholder ai-summary">Veri taraması tamamlandığında yapay zekâ yorumu burada gösterilecek.</div><div id="ai-meta" class="placeholder">AI yorumu, ücretsiz teknik taramadan ayrı gösterilir.</div><div id="ai-recommendations"></div></article>
 <article class="card span-12 institutional-card" id="institutional-card">
-<div class="head"><h3>KURUM ARAŞTIRMA RADARI</h3><span class="tag" id="inst-status">10 kurum · son 7 gün</span></div>
-<div class="placeholder">Türkiye ve ABD'deki büyük kurumların kendi alan adlarında yayımladığı araştırma ve tavsiye içerikleri. Yalnızca kaynağında açıkça yazan AL / SAT / TUT ifadeleri sınıflandırılır.</div>
-<div class="inst-tabs" role="tablist" aria-label="Kurum raporu piyasası">
+<div class="head"><h3>KURUM AL / SAT TAVSİYELERİ</h3><span class="tag" id="inst-status">Güncel açık tavsiyeler</span></div>
+<div class="inst-tabs" role="tablist" aria-label="Piyasa seçimi">
 <button class="inst-tab active" id="inst-tab-tr" type="button" aria-selected="true">TÜRKİYE</button>
 <button class="inst-tab" id="inst-tab-us" type="button" aria-selected="false">ABD</button>
-<button class="inst-tab" id="inst-tab-archive" type="button" aria-selected="false">8–30 GÜN ARŞİVİ</button>
 </div>
-<div class="inst-summary" id="inst-summary">
-<div class="inst-stat"><small>Son 7 gün rapor</small><b>—</b></div><div class="inst-stat"><small>AL görüşü</small><b>—</b></div><div class="inst-stat"><small>SAT görüşü</small><b>—</b></div><div class="inst-stat"><small>TUT görüşü</small><b>—</b></div>
-</div>
-<div id="inst-consensus"></div><div class="inst-source-grid" id="inst-sources"></div>
-<div id="inst-reports"><div class="empty">Kurum kaynakları kontrol ediliyor…</div></div>
-<div class="inst-note" id="inst-note">Veri kontrol ediliyor. Kaynak erişilemezse öneri uydurulmaz. Hedef fiyat ve vade başlıkta açıkça bulunmuyorsa boş bırakılır.</div>
+<div id="inst-reports"><div class="empty">Açık AL / SAT tavsiyeleri kontrol ediliyor…</div></div>
+<div class="inst-note" id="inst-note">Yalnızca kurumun açıkça AL veya SAT dediği, hisse kodu belirlenebilen güncel tavsiyeler gösterilir.</div>
 </article>
 <article class="card span-4" id="index-bist"><div class="head"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div id="bist100" class="metric">—</div><div id="bist100-meta" class="placeholder">Veri bekleniyor</div></article>
 <article class="card span-4" id="index-sp500"><div class="head"><h3>S&amp;P 500</h3><span class="tag">ABD benchmark</span></div><div id="sp500" class="metric">—</div><div id="sp500-meta" class="placeholder">Veri bekleniyor</div></article>
@@ -488,47 +482,39 @@ function openNewsDetail(n){
 document.getElementById('news-dialog-close').addEventListener('click',()=>document.getElementById('news-dialog').close());
 setupNewsManualScroll();
 
-let institutionalData=null,institutionalMarket='TR',institutionalArchive=false;
+let institutionalData=null,institutionalMarket='TR';
 function renderInstitutionalResearch(){
  const data=institutionalData;if(!data)return;
- const market=institutionalArchive?'ALL':institutionalMarket;
- const rows=institutionalArchive?(data.archiveReports||[]):(data.reports||[]).filter(x=>x.market===market);
- const summary=document.getElementById('inst-summary');
- const counts={AL:rows.filter(x=>x.action==='AL').length,SAT:rows.filter(x=>x.action==='SAT').length,TUT:rows.filter(x=>x.action==='TUT').length};
- summary.innerHTML='';
- [['Gösterilen rapor',rows.length],['AL görüşü',counts.AL],['SAT görüşü',counts.SAT],['TUT görüşü',counts.TUT]].forEach(([label,value])=>{const box=document.createElement('div');box.className='inst-stat';const small=document.createElement('small');small.textContent=label;const b=document.createElement('b');b.textContent=String(value);box.append(small,b);summary.append(box);});
- const consensus=document.getElementById('inst-consensus');consensus.innerHTML='';
- const grouped={};rows.filter(x=>x.ticker&&['AL','SAT','TUT'].includes(x.action)&&x.recordType!=='closed_historical').forEach(x=>{const key=x.market+'|'+x.ticker;(grouped[key]||(grouped[key]={ticker:x.ticker,market:x.market,byInstitution:{}})).byInstitution[x.institution]=x.action;});
- const shared=Object.values(grouped).filter(x=>Object.keys(x.byInstitution).length>=2).sort((a,b)=>Object.keys(b.byInstitution).length-Object.keys(a.byInstitution).length);
- const consensusTitle=document.createElement('div');consensusTitle.className='placeholder';consensusTitle.textContent='KURUMLARIN ORTAK GÖRÜŞÜ · En az 2 farklı kurumun açık hisse tavsiyesi';consensus.append(consensusTitle);
- if(shared.length){shared.slice(0,6).forEach(x=>{const values=Object.values(x.byInstitution),al=values.filter(v=>v==='AL').length,sat=values.filter(v=>v==='SAT').length,tut=values.filter(v=>v==='TUT').length;const row=document.createElement('div');row.className='inst-report';const strong=document.createElement('b');strong.textContent=x.ticker;const meta=document.createElement('div');meta.className='inst-report-meta';meta.textContent=al+' AL · '+tut+' TUT · '+sat+' SAT · '+values.length+' kurum';row.append(strong,meta);consensus.append(row);});}
- else{const empty=document.createElement('div');empty.className='inst-note';empty.textContent='Henüz aynı hisse için en az iki kurumdan güncel ve açık tavsiye yakalanmadı. Tek kurum görüşü ortak görüş gibi sunulmaz.';consensus.append(empty);}
- const sources=document.getElementById('inst-sources');sources.innerHTML='';
- const coverage=(institutionalArchive?data.archiveCoverage:data.coverage)||{};
- (institutionalArchive?['TR','US']:[market]).forEach(m=>(coverage[m]||[]).forEach(x=>{const box=document.createElement('div');box.className='inst-source';const link=document.createElement('a');link.href=x.researchUrl||'#';link.target='_blank';link.rel='noopener noreferrer';link.textContent=x.institution;link.style.color='var(--text)';link.style.textDecoration='none';link.style.fontWeight='750';const status=document.createElement('small');status.textContent=x.error?'Erişim yok':(x.pageOk?'Resmî sayfa ✓':'Sayfa kapalı')+' · '+(x.rssOk?'Akış ✓':'Akış yok')+' · '+x.count+' kayıt';box.append(link,status);sources.append(box);}));
+ const rows=(data.reports||[]).filter(x=>x.market===institutionalMarket&&x.ticker&&['AL','SAT'].includes(x.action)&&x.recordType!=='closed_historical');
  const list=document.getElementById('inst-reports');list.innerHTML='';
- rows.forEach(x=>{
-  const item=document.createElement('div');item.className='inst-report';
-  const top=document.createElement('div');top.className='inst-report-top';
-  const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.institution+' · '+x.title;
-  const pill=document.createElement('span');pill.className='inst-pill '+(x.action==='AL'?'buy':x.action==='SAT'?'sell':x.action==='TUT'?'hold':'');pill.textContent=x.recordType==='closed_historical'?'KAPANMIŞ · '+x.action:x.action;
-  top.append(a,pill);const meta=document.createElement('div');meta.className='inst-report-meta';
-  const details=[new Date(x.published).toLocaleString('tr-TR'),x.ticker?'Kod: '+x.ticker:'',x.entryPrice?'Giriş: '+x.entryPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.targetPrice?'Hedef/Kâr al: '+x.targetPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.stopPrice?'Zarar kes: '+x.stopPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.horizon?'Vade: '+x.horizon:'',x.upsidePct!==null&&x.upsidePct!==undefined?'Potansiyel: %'+x.upsidePct:'',x.closedAt?'Kapanış: '+new Date(x.closedAt).toLocaleDateString('tr-TR'):'',x.contentType||'',x.publisher].filter(Boolean);
-  meta.textContent=details.join(' · ');item.append(top,meta);list.append(item);
- });
- if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=institutionalArchive?'Son 8–30 gün aralığında doğrulanmış kurum içeriği bulunamadı.': 'Bu dönemde kurumların kendi alan adında doğrulanmış rapor bulunamadı. Bu, kurumun görüşü olmadığı anlamına gelmez.';list.append(empty);}
- const tr=document.getElementById('inst-tab-tr'),us=document.getElementById('inst-tab-us'),ar=document.getElementById('inst-tab-archive');
- [[tr,!institutionalArchive&&institutionalMarket==='TR'],[us,!institutionalArchive&&institutionalMarket==='US'],[ar,institutionalArchive]].forEach(([b,on])=>{b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));});
- document.getElementById('inst-status').textContent=(institutionalArchive?'8–30 gün arşivi': 'Son 7 gün')+' · '+rows.length+' kayıt';
- document.getElementById('inst-note').textContent=data.sourcePolicy+' Son kontrol: '+new Date(data.updatedAt).toLocaleString('tr-TR')+'. Kapanmış işlem performans kayıtları aktif tavsiye değildir. Bazı ABD kurumlarının tekil hisse araştırmaları müşteri erişimine kapalı olabilir; erişilemeyen raporlar tahmin edilmez.';
+ if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Bu piyasada son 7 gün içinde hisse kodu ve açık AL / SAT görüşü doğrulanmış kurum tavsiyesi bulunamadı.';list.append(empty);}
+ else{
+  const table=document.createElement('div');table.style.overflowX='auto';
+  const t=document.createElement('table');t.style.width='100%';t.style.borderCollapse='collapse';t.style.fontSize='12px';
+  const head=document.createElement('thead'),hr=document.createElement('tr');
+  ['KURUM','HİSSE','GÖRÜŞ','HEDEF FİYAT','TAVSİYE TARİHİ','VADE'].forEach(label=>{const th=document.createElement('th');th.textContent=label;th.style.cssText='text-align:left;padding:10px 8px;color:var(--muted);font-size:10px;border-bottom:1px solid var(--line);white-space:nowrap';hr.append(th);});
+  head.append(hr);const body=document.createElement('tbody');
+  rows.forEach(x=>{
+   const tr=document.createElement('tr');
+   const values=[x.institution,x.ticker,x.action,x.targetPrice!==null&&x.targetPrice!==undefined?x.targetPrice.toLocaleString('tr-TR')+' '+(x.targetCurrency||''):'Belirtilmemiş',new Date(x.published).toLocaleDateString('tr-TR'),x.horizon||'Belirtilmemiş'];
+   values.forEach((value,i)=>{const td=document.createElement('td');td.style.cssText='padding:11px 8px;border-bottom:1px solid var(--line);white-space:nowrap';if(i===2){td.style.fontWeight='850';td.style.color=x.action==='AL'?'var(--green)':'var(--red)';}td.textContent=value;tr.append(td);});
+   const first=tr.firstElementChild;const link=document.createElement('a');link.href=x.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=x.institution;link.style.cssText='color:var(--text);font-weight:750;text-decoration:none';first.textContent='';first.append(link);
+   body.append(tr);
+  });
+  t.append(head,body);table.append(t);list.append(table);
+ }
+ document.getElementById('inst-status').textContent=rows.length+' açık tavsiye · son 7 gün';
+ const tr=document.getElementById('inst-tab-tr'),us=document.getElementById('inst-tab-us');
+ [[tr,institutionalMarket==='TR'],[us,institutionalMarket==='US']].forEach(([b,on])=>{b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));});
+ document.getElementById('inst-note').textContent='Son kontrol: '+new Date(data.updatedAt).toLocaleString('tr-TR')+'. Yalnızca açık AL / SAT görüşü ve hisse kodu bulunan tavsiyeler listelenir. Genel raporlar, TUT görüşleri ve kapanmış işlemler gösterilmez.';
 }
 async function loadInstitutionalResearch(){
  try{const r=await fetch('/api/institutional-research',{cache:'no-store'});if(!r.ok)throw Error('research');institutionalData=await r.json();renderInstitutionalResearch();}
  catch(_){document.getElementById('inst-status').textContent='Kaynaklara erişilemiyor';document.getElementById('inst-reports').textContent='Kurum araştırma verisi şu an alınamadı; diğer piyasa ekranları çalışmaya devam ediyor.';}
 }
-document.getElementById('inst-tab-tr').addEventListener('click',()=>{institutionalArchive=false;institutionalMarket='TR';renderInstitutionalResearch();});
-document.getElementById('inst-tab-us').addEventListener('click',()=>{institutionalArchive=false;institutionalMarket='US';renderInstitutionalResearch();});
-document.getElementById('inst-tab-archive').addEventListener('click',()=>{institutionalArchive=true;renderInstitutionalResearch();});
+document.getElementById('inst-tab-tr').addEventListener('click',()=>{institutionalMarket='TR';renderInstitutionalResearch();});
+document.getElementById('inst-tab-us').addEventListener('click',()=>{institutionalMarket='US';renderInstitutionalResearch();});
+
 loadInstitutionalResearch();setInterval(loadInstitutionalResearch,30*60*1000);
 async function load(){try{const r=await fetch('/api/dashboard',{cache:'no-store'});if(!r.ok)throw Error('dashboard');const d=await r.json(),m=d.market||{};const incomingAi=d.aiAnalysis;const savedAi=readSavedAi();if(incomingAi&&incomingAi.status==='ok')saveSuccessfulAi(incomingAi);const displayAi=(incomingAi&&incomingAi.status==='ok')?incomingAi:(savedAi?{...savedAi,status:'cached',headline:savedAi.headline||'Son kaydedilen Gemini analizi'}:incomingAi);currentMarket=m;currentAi=displayAi;currentFreeTechnical=d.freeTechnicalAnalysis;renderTicker(m);renderMovers('bist-gainers',m.bistMovers?.gainers);renderMovers('bist-losers',m.bistMovers?.losers);renderMovers('us-gainers',m.usMovers?.gainers);renderMovers('us-losers',m.usMovers?.losers);put('bist-coverage','Veri '+(m.bistMovers?.coverage||0)+'/'+(m.bistMovers?.total||0));put('us-coverage','Veri '+(m.usMovers?.coverage||0)+'/'+(m.usMovers?.total||0));renderAi(displayAi,m,currentFreeTechnical);renderDataQuality(d.dataQuality);renderSimulation(m,currentAi,false,currentFreeTechnical);renderNewsTicker(d.news||[]);put('data-footer','Son veri kontrolü: '+new Date(d.updatedAt).toLocaleString('tr-TR')+' · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.');}catch(e){put('data-footer','Veri bağlantısı hazırlanıyor; kısa süre sonra yeniden denenecek.');}}
 document.getElementById('sim-reset').addEventListener('click',()=>currentMarket&&renderSimulation(currentMarket,currentAi,true));
