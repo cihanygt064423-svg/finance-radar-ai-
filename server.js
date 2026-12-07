@@ -1158,7 +1158,7 @@ const institutionSources = [
   {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',researchUrl:'https://www.goldmansachs.com/what-we-do/research.html',query:'site:goldmansachs.com equity research stock rating price target'},
   {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',researchUrl:'https://www.morganstanley.com/what-we-do/research',query:'site:morganstanley.com equity research stock rating price target'},
   {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',researchUrl:'https://www.jpmorgan.com/insights/research',query:'site:jpmorgan.com equity research stock rating price target'},
-  {market:'US',name:'Bank of America',domain:'bofa.com',researchUrl:'https://business.bofa.com/en-us/content/market-strategies-insights.html',query:'site:bankofamerica.com equity research stock rating price target'},
+  {market:'US',name:'Bank of America',domain:'bankofamerica.com',researchUrl:'https://business.bofa.com/en-us/content/market-strategies-insights.html',query:'site:bankofamerica.com equity research stock rating price target'},
   {market:'US',name:'Citi',domain:'citigroup.com',researchUrl:'https://www.citigroup.com/global/insights/research',query:'site:citigroup.com equity research stock rating price target'}
 ];
 let institutionalResearchCache={at:0,value:null};
@@ -1175,38 +1175,104 @@ function xmlTag(item,tag){
 function domainMatches(value,domain){
   try{const host=new URL(value).hostname.toLowerCase();return host===domain||host.endsWith('.'+domain);}catch(_){return false;}
 }
+function decodeInstitutionHtml(value){
+  return String(value||'').replace(/&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&lt;/gi,'<')
+    .replace(/&gt;/gi,'>').replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+    .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
+    .replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
+}
 function classifyInstitutionalHeadline(title){
   const t=String(title||'').toLocaleLowerCase('en-US');
-  if(/\b(sell|underperform|underweight|reduce|downgraded to sell)\b|satış önerisi|endeks altı getiri/i.test(t))return 'SAT';
-  if(/\b(buy|overweight|outperform|upgrade[d]? to buy)\b|al tavsiyesi|endeks üstü getiri/i.test(t))return 'AL';
-  if(/\b(hold|equal.weight|neutral|market.perform)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
+  if(/\b(sell|underperform|underweight|reduce|downgraded to sell|rating.*sell)\b|satış önerisi|sat tavsiyesi|endeks altı getiri/i.test(t))return 'SAT';
+  if(/\b(upgraded to buy|buy rating|rating.*buy|overweight|outperform|initiates.*buy|buy recommendation)\b|al tavsiyesi|al önerisi|endeks üstü getiri/i.test(t))return 'AL';
+  if(/\b(hold rating|rating.*hold|equal.weight|neutral|market.perform)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
   return 'BELİRTİLMEMİŞ';
 }
-function extractInstitutionalDetails(title,market){
-  const target=String(title||'').match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|tp)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
-  const horizon=String(title||'').match(/(\d{1,2})\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
-  const ticker=market==='US'?(String(title||'').match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(String(title||'').match(/\b([A-Z]{4,5})\b/)||[])[1]||null;
-  return {targetPrice:target?Number(target[1].replace(/,/g,'')):null,targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
+function extractInstitutionalDetails(title,market,context=''){
+  const text=String(title||'')+' '+String(context||'');
+  const target=text.match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|kar al|take profit|tp)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
+  const stop=text.match(/(?:stop loss|zarar durdur|stop)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
+  const horizon=text.match(/(\\d{1,2})\\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
+  const ticker=market==='US'?(text.match(/\\(([A-Z]{1,5})\\)/)||[])[1]||null:(text.match(/\\b([A-Z]{4,5})\\b/)||[])[1]||null;
+  const number=x=>x?Number(x[1].replace(/,/g,'')):null;
+  return {targetPrice:number(target),stopPrice:number(stop),targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
-async function fetchInstitutionResearch(source){
-  const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
-  const xml=await fetchText(url);
-  const items=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
-  const now=Date.now(),cutoff=now-30*86400000,rows=[];
-  for(const item of items){
-    const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\b[^>]*url=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source>/i);
-    const sourceUrl=sourceTag?xmlText(sourceTag[1]):'';
-    const publisher=sourceTag?xmlText(sourceTag[2]):'';
-    const date=Date.parse(published);
-    if(!title||!Number.isFinite(date)||date<cutoff||date>now+3600000)continue;
-    // Keep only material published on the institution's own domain; aggregator coverage is not a bank recommendation.
-    if(!domainMatches(sourceUrl,source.domain)&&!domainMatches(link,source.domain))continue;
-    const details=extractInstitutionalDetails(title,source.market);
-    rows.push({id:crypto.createHash('sha1').update(source.name+'|'+title+'|'+published).digest('hex').slice(0,16),
-      market:source.market,institution:source.name,title,url:link,published:new Date(date).toISOString(),
-      action:classifyInstitutionalHeadline(title),...details,sourceDomain:source.domain,publisher:publisher||source.name});
+function parseInstitutionDate(text){
+  const s=String(text||'');
+  let m=s.match(/\\b(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})\\b/);
+  if(m){const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));return Number.isFinite(d.getTime())?d:null;}
+  m=s.match(/\\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+(\\d{1,2}),?\\s+(20\\d{2})/i);
+  if(m){const d=new Date(m[0]);return Number.isFinite(d.getTime())?d:null;}
+  return null;
+}
+function parseInstitutionHtml(source,html){
+  const rows=[],now=Date.now(),cutoff=now-30*86400000;
+  const anchorRe=/<a\\b([^>]*href\\s*=\\s*["'][^"']+["'][^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  let m;
+  while((m=anchorRe.exec(html))){
+    const attrs=m[1],hrefMatch=attrs.match(/href\\s*=\\s*["']([^"']+)["']/i);
+    if(!hrefMatch)continue;
+    let url;try{url=new URL(hrefMatch[1],source.researchUrl).href;}catch(_){continue;}
+    if(!domainMatches(url,source.domain))continue;
+    const title=decodeInstitutionHtml(m[2]);if(title.length<8)continue;
+    const context=decodeInstitutionHtml(html.slice(Math.max(0,m.index-650),Math.min(html.length,anchorRe.lastIndex+850)));
+    const date=parseInstitutionDate(context)||parseInstitutionDate(title);
+    if(!date||date.getTime()<cutoff||date.getTime()>now+86400000)continue;
+    const detail=extractInstitutionalDetails(title,source.market,context);
+    const combined=title+' '+context;
+    rows.push({id:crypto.createHash('sha1').update(source.name+'|'+url+'|'+date.toISOString()).digest('hex').slice(0,16),
+      market:source.market,institution:source.name,title,url,published:date.toISOString(),
+      action:classifyInstitutionalHeadline(combined),...detail,sourceDomain:source.domain,publisher:source.name,
+      contentType:/\\.pdf(?:$|\\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
+  }
+  // Ak Yatırım publishes a public, structured closed-trade performance table.
+  // Keep these explicitly marked as closed historical recommendations, never as active calls.
+  if(source.name==='Ak Yatırım'){
+    const trs=[...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+    for(const tr of trs){
+      const cells=[...tr[1].matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decodeInstitutionHtml(x[1]));
+      if(cells.length<8||!/^\\d{1,2}\\.\\d{1,2}\\.20\\d{2}$/.test(cells[0])||!/^([A-Z]{4,8}|F_[A-Z0-9]+)$/.test(cells[1]))continue;
+      const opened=parseInstitutionDate(cells[0]);if(!opened||opened.getTime()<cutoff||opened.getTime()>now+86400000)continue;
+      const closed=parseInstitutionDate(cells[6]);
+      rows.push({id:crypto.createHash('sha1').update('ak-closed|'+cells.join('|')).digest('hex').slice(0,16),
+        market:'TR',institution:source.name,title:cells[1]+' · '+cells[2]+' · kapanmış kısa vadeli öneri',
+        url:source.researchUrl,published:opened.toISOString(),action:cells[2]==='AL'||cells[2]==='SAT'?cells[2]:'BELİRTİLMEMİŞ',
+        ticker:cells[1],entryPrice:Number(cells[3].replace(/\\./g,'').replace(',','.')),
+        targetPrice:Number(cells[4].replace(/\\./g,'').replace(',','.')),
+        stopPrice:Number(cells[5].replace(/\\./g,'').replace(',','.')),
+        targetCurrency:'TRY',closedAt:closed?closed.toISOString():null,recordType:'closed_historical',
+        contentType:'Kapanmış öneri · performans kaydı',publisher:source.name});
+    }
   }
   return rows;
+}
+async function fetchInstitutionResearch(source){
+  const out=[];
+  try{
+    const html=await fetchText(source.researchUrl);
+    out.push(...parseInstitutionHtml(source,html));
+  }catch(error){console.warn('[institutional] '+source.name+' official page failed:',String(error&&error.message||error).slice(0,100));}
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
+  try{
+    const xml=await fetchText(url);
+    const items=[...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
+    const now=Date.now(),cutoff=now-30*86400000;
+    for(const item of items){
+      const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\\b[^>]*url=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/source>/i);
+      const sourceUrl=sourceTag?xmlText(sourceTag[1]):'',publisher=sourceTag?xmlText(sourceTag[2]):'';
+      const date=Date.parse(published);
+      if(!title||!Number.isFinite(date)||date<cutoff||date>now+3600000)continue;
+      if(!domainMatches(sourceUrl,source.domain)&&!domainMatches(link,source.domain))continue;
+      if(out.some(x=>x.url===link))continue;
+      const detail=extractInstitutionalDetails(title,source.market);
+      out.push({id:crypto.createHash('sha1').update(source.name+'|'+title+'|'+published).digest('hex').slice(0,16),
+        market:source.market,institution:source.name,title,url:link,published:new Date(date).toISOString(),
+        action:classifyInstitutionalHeadline(title),...detail,sourceDomain:source.domain,publisher:publisher||source.name,
+        contentType:'Kurum kaynaklı yayın',recordType:'official_feed'});
+    }
+  }catch(error){console.warn('[institutional] '+source.name+' RSS failed:',String(error&&error.message||error).slice(0,100));}
+  const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
+  return [...unique.values()];
 }
 async function getInstitutionalResearch(){
   if(institutionalResearchCache.value&&Date.now()-institutionalResearchCache.at<30*60*1000)return institutionalResearchCache.value;
