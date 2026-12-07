@@ -900,3 +900,7 @@ server.listen(PORT,'0.0.0.0',()=>{validateFrontendScripts();console.log('Finance
       catch(fredError) {
         console.warn('[macro] FRED CPI fallback failed:',String(fredError&&fredError.message||fredError).slice(0,160));
         return {ok:false,error:'ABD TÜFE verisi BLS ve FRED kaynaklarından alınamadı'};
+      }
+    }
+  },3600000);
+}
