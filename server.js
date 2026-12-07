@@ -784,8 +784,6 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
 let dailyAiRunDate = '';
 let dailyAiAttemptDate = '';
 let dailyAiRunning = false;
-let dailyAiLastAttemptAt = 0;
-const DAILY_AI_RETRY_MS = 10 * 60 * 1000;
 function istanbulDateParts(date=new Date()) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   return Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -793,13 +791,13 @@ function istanbulDateParts(date=new Date()) {
 async function maybeRunDailyAi(market,macro,news,analysis) {
   const now=istanbulDateParts();
   const today=now.year+'-'+now.month+'-'+now.day;
-  if(Number(now.hour)<12 || dailyAiRunDate===today || dailyAiRunning || (dailyAiAttemptDate===today && Date.now()-dailyAiLastAttemptAt<DAILY_AI_RETRY_MS)) return;
+  if(Number(now.hour)<9 || dailyAiAttemptDate===today || dailyAiRunning) return;
+  // Gemini için günlük tek deneme: hata durumunda aynı gün tekrar sorgu gönderme.
   dailyAiRunning=true;
   dailyAiAttemptDate=today;
-  dailyAiLastAttemptAt=Date.now();
   // Keep the last successful report visible while a new attempt runs.
   if(!lastSuccessfulAiAnalysis && (!latestAiAnalysis || latestAiAnalysis.status==='pending')) {
-    latestAiAnalysis={status:'pending',headline:'Günün AI analizi hazırlanıyor',text:'AI değerlendirmesi Türkiye saatiyle 12.00 sonrasında hazırlanır.'};
+    latestAiAnalysis={status:'pending',headline:'Günün AI analizi hazırlanıyor',text:'AI değerlendirmesi Türkiye saatiyle 09.00 sonrasında hazırlanır.'};
   }
   if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
   console.log('[ai] daily analysis started for '+today+' (Europe/Istanbul)');
@@ -808,7 +806,7 @@ async function maybeRunDailyAi(market,macro,news,analysis) {
     const freeTechnicalAnalysis=buildQuantFallback(market,'Gemini günlük değerlendirmesi hazırlanıyor; ücretsiz teknik tarama bağımsız olarak hazırdır.');
     const ai=await getAiAnalysis(market,macro,news,freeTechnicalAnalysis);
     if(ai&&ai.status==='ok') {
-      latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'12:00 Europe/Istanbul'};
+      latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'09:00 Europe/Istanbul'};
       lastSuccessfulAiAnalysis=latestAiAnalysis;
       dailyAiRunDate=today;
       succeeded=true;
@@ -832,9 +830,10 @@ function scheduleDailyAiCheck() {
   const now=new Date();
   const parts=istanbulDateParts(now);
   const next=new Date(now.getTime());
-  const alreadyNoon=Number(parts.hour)>=12;
-  const addDays=alreadyNoon?1:0;
-  const targetDate=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day)+addDays,9,0,0));
+  const alreadyPastMorning=Number(parts.hour)>=9;
+  const addDays=alreadyPastMorning?1:0;
+  // 09:00 Europe/Istanbul = 06:00 UTC.
+  const targetDate=new Date(Date.UTC(Number(parts.year),Number(parts.month)-1,Number(parts.day)+addDays,6,0,0));
   const delay=Math.max(1000,targetDate.getTime()-now.getTime());
   setTimeout(()=>{
     if(dashboardData&&dashboardData.market&&dashboardData.macro) {
