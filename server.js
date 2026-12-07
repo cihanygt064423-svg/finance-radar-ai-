@@ -90,16 +90,18 @@ async function yahooStock(symbol) {
     for(let i=14;i<trs.length;i++)atr=((atr*13)+trs[i])/14;
     const vs=completedRows.slice(-21,-1).map(x=>x.v).filter(Number.isFinite),vol=completedRows.at(-1).v,volAvg=vs.reduce((a,b)=>a+b,0)/Math.max(1,vs.length);
     const lastBarTimestamp=completedRows.at(-1).t;
-    const currency=r.meta.currency||(String(symbol).endsWith('.IS')?'TRY':'USD');
+    const isBistSymbol=String(symbol).toUpperCase().endsWith('.IS');
+    const providerCurrency=String(r.meta.currency||'').toUpperCase();
+    const currency=providerCurrency||(isBistSymbol?'TRY':'USD');
     const providerSymbol=String(r.meta.symbol||'').toUpperCase();
     const quoteType=String(r.meta.quoteType||'').toUpperCase();
     const providerName=String(r.meta.longName||r.meta.shortName||'');
     const exchangeName=String(r.meta.exchangeName||'');
-    const isBistSymbol=String(symbol).toUpperCase().endsWith('.IS');
-    const exchangeValid=isBistSymbol||/^(NMS|NYQ|NASDAQ|NYSE)/i.test(exchangeName);
-    const identityValid=providerSymbol===String(symbol).toUpperCase()&&(!quoteType||quoteType==='EQUITY')&&exchangeValid;
+    const exchangeValid=isBistSymbol?/^(IST|ISTANBUL|BIST)$/i.test(exchangeName):/^(NMS|NYQ|NASDAQ|NYSE)/i.test(exchangeName);
+    const currencyValid=providerCurrency===(isBistSymbol?'TRY':'USD');
+    const identityValid=providerSymbol===String(symbol).toUpperCase()&&(!quoteType||quoteType==='EQUITY')&&exchangeValid&&currencyValid;
     const priceHistory=completedRows.slice(-750).map(x=>({time:new Date(x.t*1000).toISOString(),open:x.o,price:x.c,volume:Number.isFinite(x.v)?x.v:null}));
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,quoteType,exchangeName,exchangeValid,identityValid,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,providerCurrency,quoteType,exchangeName,exchangeValid,currencyValid,identityValid,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
@@ -397,11 +399,11 @@ function buildDataQuality(market,macro={}) {
   const score=Math.round(100*(coverageRatio*.30+stockRatio*.25+indicatorRatio*.20+indexRatio*.10+identityRatio*.15));
   return {checkedAt:new Date().toISOString(),score,status:score>=90?'Yüksek veri kapsamı':score>=70?'Kısmi veri kapsamı':'Düşük veri kapsamı',
     stockCoverage:{available:stockChecks.filter(x=>x.available).length,total:stockChecks.length,fresh:freshStocks,withIndicators:indicatorStocks},
-    identityCoverage:{verified:identityVerified,total:stockChecks.length,unverified:stockChecks.filter(x=>!x.identityVerified).map(x=>({symbol:x.symbol,name:x.name,providerName:x.providerName,providerSymbol:x.providerSymbol,quoteType:x.quoteType,exchangeName:x.exchangeName})).slice(0,30)},
+    identityCoverage:{verified:identityVerified,total:stockChecks.length,unverified:stockChecks.filter(x=>!x.identityVerified).map(x=>({symbol:x.symbol,name:x.name,providerName:x.providerName,providerSymbol:x.providerSymbol,providerCurrency:x.providerCurrency,quoteType:x.quoteType,exchangeName:x.exchangeName,currencyValid:x.currencyValid,exchangeValid:x.exchangeValid})).slice(0,30)},
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
     indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,
     externalCrossCheck:{performed:false,note:'Fiyatlar bağımsız ikinci bir piyasa veri sağlayıcısıyla otomatik karşılaştırılmıyor.'},
-    methodology:'Puan; fiyat verisi kapsamı (%30), son 120 saatte veri bulunması (%25), teknik gösterge tamlığı (%20), Yahoo sembolü ve borsa kodu eşleşmesi (%15) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. ABD tarafında NMS/Nasdaq veya NYQ/NYSE kodu beklenir; BIST tarafında .IS sembolü ve KAP takip listesi kullanılır. Bu kontrol fiyatın bağımsız doğrulaması değildir.'};
+    methodology:'Puan; fiyat verisi kapsamı (%30), son 120 saatte veri bulunması (%25), teknik gösterge tamlığı (%20), Yahoo sembolü, borsa kodu ve sağlayıcının bildirdiği para birimi eşleşmesi (%15) ve üç ana endeks erişimi (%10) üzerinden hesaplanır. ABD tarafında NMS/Nasdaq veya NYQ/NYSE ve USD; BIST tarafında .IS sembolü, IST borsa kodu ve TRY beklenir. Yahoo quoteType alanı boş gelirse bu alan doğrulanmış sayılmaz; fiyatın bağımsız doğrulaması ayrıca yapılmamaktadır.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
@@ -523,7 +525,7 @@ async function allData() {
   const usOutsidePrimary=usResults.filter(x=>x&&x.ok&&!/^(NMS|NYQ|NASDAQ|NYSE)/i.test(String(x.exchangeName||''))).map(x=>({symbol:x.symbol,exchangeName:x.exchangeName}));
   console.log('[exchange] US venues '+JSON.stringify(usExchangeCounts)+'; outside NYSE/Nasdaq '+JSON.stringify(usOutsidePrimary));
   const bistExchangeCounts=bistResults.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.exchangeName||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
-  const currencyCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.currency||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
+  const currencyCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.providerCurrency||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
   const quoteTypeCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.quoteType||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
   console.log('[data-meta] BIST venues '+JSON.stringify(bistExchangeCounts)+'; currencies '+JSON.stringify(currencyCounts)+'; quote types '+JSON.stringify(quoteTypeCounts));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
