@@ -262,7 +262,7 @@ async function runDataCedarVerification(records) {
       if(dashboardData&&dashboardData.market) {
         applyDataCedarChecks(dashboardData.market);
         dashboardData.dataQuality=buildDataQuality(dashboardData.market,dashboardData.macro||{});
-        latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız kapanış kontrolü sürüyor; yalnızca eşleşen semboller doğrulama kapısından geçebilir.');
+        if(!latestAiAnalysis||!['ok','stale'].includes(latestAiAnalysis.status)) latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız kapanış kontrolü sürüyor; yalnızca eşleşen semboller doğrulama kapısından geçebilir.');
         dashboardData.aiAnalysis=latestAiAnalysis;
         cache.set('dashboard',{value:dashboardData,at:dashboardAt});
       }
@@ -271,7 +271,7 @@ async function runDataCedarVerification(records) {
     if(dashboardData&&dashboardData.market) {
       applyDataCedarChecks(dashboardData.market);
       dashboardData.dataQuality=buildDataQuality(dashboardData.market,dashboardData.macro||{});
-      latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız fiyat doğrulaması tamamlandı.');
+      if(!latestAiAnalysis||!['ok','stale'].includes(latestAiAnalysis.status)) latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız fiyat doğrulaması tamamlandı.');
       dashboardData.aiAnalysis=latestAiAnalysis;
       cache.set('dashboard',{value:dashboardData,at:dashboardAt});
     }
@@ -621,9 +621,59 @@ function guardRecommendations(recommendations,market) {
 }
 
 async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
-  // ÜCRETSİZ MOD: Harici üretken AI API çağrısı yapılmaz.
-  // Yalnızca mevcut piyasa verileriyle yerel teknik tarama üretilir.
-  return buildQuantFallback(market,'Ücretsiz mod aktif: ücretli/harici üretken AI çağrısı kapalı.');
+  const apiKey=process.env.GEMINI_API_KEY;
+  if(!apiKey) return {...ruleBased,status:'fallback',lastAttemptError:'GEMINI_API_KEY Render ortam değişkeninde tanımlı değil.'};
+  const compact=x=>({
+    symbol:x.symbol,name:x.name,close:x.price,change1d:x.change1d,change5d:x.change5d,
+    rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,volumeRatio:x.volumeRatio,
+    atr14:x.atr14,time:x.time,identityValid:x.identityValid,
+    recommendationEligible:x.recommendationEligible,marketWarning:x.marketWarning
+  });
+  const snapshot={
+    asOf:new Date().toISOString(),
+    indices:Object.fromEntries(['bist100','sp500','nasdaq'].map(k=>[k,market[k]&&{price:market[k].price,change:market[k].change,time:market[k].time}])),
+    bist:rankStocksForAi(market.bistStocks,14).map(compact),
+    us:rankStocksForAi(market.usStocks,10).map(compact),
+    news:(news||[]).slice(0,8).map(x=>({title:x.translatedTitle||x.title,summary:x.translatedSummary||x.summary,published:x.published}))
+  };
+  const prompt=[
+    'Sen Finance Radar AI içinde çalışan, temkinli ve kanıta bağlı bir piyasa analistisin.',
+    'Yalnızca aşağıdaki JSON verisini kullan. Webden bilgi uydurma; veri içinde olmayan fiyat, haber, bilanço, hedef fiyat veya olay ekleme.',
+    'Türkçe, kısa ama analitik bir günlük değerlendirme yaz. Şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
+    'Endeks yönü, hisselerin RSI/momentum/hacim ve SMA konumları arasındaki uyumu veya çelişkiyi yorumla.',
+    'Hisse isimlerini yalnızca verilen sembol ve şirket adlarıyla yaz. Verisi eksik veya kimliği doğrulanmamış hisseyi aday gibi sunma.',
+    'Kesin AL/SAT emri, garanti, başarı olasılığı veya uydurma hedef/stop fiyatı verme. Teknik görünümü senaryo ve risk olarak anlat.',
+    'Günlük kapanış verisi olduğunu ve bunun kişisel yatırım tavsiyesi olmadığını belirt.',
+    'Veri:',
+    JSON.stringify(snapshot)
+  ].join('\n\n');
+  try {
+    const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent',{
+      method:'POST',
+      headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1200}}),
+      signal:AbortSignal.timeout(35000)
+    });
+    const body=await response.json().catch(()=>({}));
+    if(!response.ok) {
+      const detail=String(body.error&&body.error.message||'Gemini API HTTP '+response.status).slice(0,220);
+      return {...ruleBased,status:'fallback',lastAttemptError:detail};
+    }
+    const textValue=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\n').trim();
+    if(!textValue) return {...ruleBased,status:'fallback',lastAttemptError:'Gemini yanıtı boş veya metin içermiyor.'};
+    return {
+      status:'ok',
+      headline:'Gemini AI · günlük piyasa değerlendirmesi',
+      text:textValue.slice(0,10000),
+      source:'Google Gemini API · ücretsiz katman · gemini-4-hydrogen',
+      updatedAt:new Date().toISOString(),
+      model:'gemini-4-hydrogen',
+      freeAnalysis:ruleBased,
+      recommendations:ruleBased.recommendations||[]
+    };
+  } catch(error) {
+    return {...ruleBased,status:'fallback',lastAttemptError:String(error&&error.message||error).slice(0,220)};
+  }
 }
 
 let dailyAiRunDate = '';
@@ -665,7 +715,7 @@ async function maybeRunDailyAi(market,macro,news,analysis) {
     console.log('[ai] daily analysis finished for '+today+'; status='+(ai.status||'unknown'));
   } catch(err) {
     if(lastSuccessfulAiAnalysis){latestAiAnalysis={...lastSuccessfulAiAnalysis,status:'stale',lastAttemptError:String(err&&err.message||err).slice(0,140),headline:'Son başarılı AI raporu · yeni rapor bekleniyor'};}
-    else {latestAiAnalysis=buildQuantFallback(market,'Günlük AI denemesi başarısız: '+String(err&&err.message||err).slice(0,120));latestAiAnalysis.analysisDate=today;}
+    else {latestAiAnalysis=buildQuantFallback(market,'Günlük AI denemesi başarısız.');latestAiAnalysis.lastAttemptError=String(err&&err.message||err).slice(0,180);latestAiAnalysis.analysisDate=today;}
     if(dashboardData){dashboardData={...dashboardData,aiAnalysis:latestAiAnalysis};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
     console.warn('[ai] daily analysis failed for '+today+': '+String(err&&err.message||err).slice(0,160));
   } finally {
@@ -745,7 +795,7 @@ async function allData() {
     if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
     await maybeRunDailyAi(market,{},translatedNews,analysis);
   }).catch(err=>console.warn('[news/ai] equity background task failed:',String(err&&err.message||err).slice(0,140)));
-  latestAiAnalysis=buildQuantFallback(market,'Ücretsiz mod: üretken AI kullanılmıyor; sonuçlar yalnızca Yahoo Finance günlük verilerinden hesaplanan teknik kurallardır.');
+  if(!latestAiAnalysis||!['ok','stale'].includes(latestAiAnalysis.status)) latestAiAnalysis=buildQuantFallback(market,'Ücretsiz teknik tarama · günlük kapanış verileri.');
   return {updatedAt:new Date().toISOString(),market,news:pendingNews,analysis,aiAnalysis:latestAiAnalysis,dataQuality:buildDataQuality(market,{}),newsStatus:pendingNews.length?'ok':'unavailable'};
 }
 
