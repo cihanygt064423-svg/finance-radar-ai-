@@ -499,7 +499,7 @@ function renderInstitutionalResearch(){
  [['Gösterilen rapor',rows.length],['AL görüşü',counts.AL],['SAT görüşü',counts.SAT],['TUT görüşü',counts.TUT]].forEach(([label,value])=>{const box=document.createElement('div');box.className='inst-stat';const small=document.createElement('small');small.textContent=label;const b=document.createElement('b');b.textContent=String(value);box.append(small,b);summary.append(box);});
  const sources=document.getElementById('inst-sources');sources.innerHTML='';
  const coverage=(institutionalArchive?data.archiveCoverage:data.coverage)||{};
- (institutionalArchive?['TR','US']:[market]).forEach(m=>(coverage[m]||[]).forEach(x=>{const box=document.createElement('div');box.className='inst-source';const name=document.createElement('b');name.textContent=x.institution;const status=document.createElement('small');status.textContent=x.error?'Kaynak hatası':x.count+' içerik';box.append(name,status);sources.append(box);}));
+ (institutionalArchive?['TR','US']:[market]).forEach(m=>(coverage[m]||[]).forEach(x=>{const box=document.createElement('div');box.className='inst-source';const link=document.createElement('a');link.href=x.researchUrl||'#';link.target='_blank';link.rel='noopener noreferrer';link.textContent=x.institution;link.style.color='var(--text)';link.style.textDecoration='none';link.style.fontWeight='750';const status=document.createElement('small');status.textContent=x.error?'Akış okunamadı':x.count+' yeni içerik';box.append(link,status);sources.append(box);}));
  const list=document.getElementById('inst-reports');list.innerHTML='';
  rows.forEach(x=>{
   const item=document.createElement('div');item.className='inst-report';
