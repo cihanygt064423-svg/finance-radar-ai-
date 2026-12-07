@@ -667,7 +667,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash'];
+    const preferredModels=['gemini-flash-lite-latest','gemini-flash-latest','gemini-3.5-flash-lite','gemini-3.5-flash'];
     let models=[...preferredModels];
     // Ask Gemini which models this API key can currently use; retain a known fallback list if discovery is unavailable.
     try {
@@ -695,14 +695,21 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       console.warn('[ai] Gemini model discovery failed; using fallback list: '+String(error&&error.message||error).slice(0,120));
     }
     let lastError='Gemini API yanıt vermedi.';
-    for(const model of models) {
+    for(const model of models.slice(0,6)) {
       console.log('[ai] Gemini request attempt; model='+model);
-      const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+      let response;
+      try {
+      response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
         body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2400,responseMimeType:'application/json'}}),
-        signal:AbortSignal.timeout(25000)
+        signal:AbortSignal.timeout(12000)
       });
+      } catch(requestError) {
+        lastError=String(requestError&&requestError.message||requestError).slice(0,180);
+        console.warn('[ai] Gemini model request failed; model='+model+'; '+lastError+'; trying next model');
+        continue;
+      }
       const body=await response.json().catch(()=>({}));
       if(!response.ok) {
         const detail=String(body.error&&body.error.message||'Gemini API HTTP '+response.status).slice(0,220);
