@@ -106,7 +106,22 @@ function saveSuccessfulAi(ai){try{if(ai&&ai.status==='ok'&&ai.recommendations)lo
 
 const SIM_CAPITAL=100000,SIM_FEE=.001,SIM_KEYS={technical:'finance-radar-sim-technical-100k-v1',ai:'finance-radar-sim-ai-100k-v1'};
 function money(v){return new Intl.NumberFormat('tr-TR',{style:'currency',currency:'TRY',maximumFractionDigits:2}).format(Number(v)||0);}
-function readSim(strategy){try{return JSON.parse(localStorage.getItem(SIM_KEYS[strategy])||'null');}catch(_){return null;}}
+function readSim(strategy){
+ try{
+  const s=JSON.parse(localStorage.getItem(SIM_KEYS[strategy])||'null');
+  if(!s)return null;
+  const valid=s.version===1&&s.strategy===strategy&&s.market==='BIST'&&s.startingCapital===SIM_CAPITAL&&Number.isFinite(s.cash)&&s.cash>=0&&s.cash<=SIM_CAPITAL&&Number.isFinite(Date.parse(s.startedAt))&&s.feeRate===SIM_FEE&&Array.isArray(s.positions)&&s.positions.length<=5;
+  if(!valid)throw Error('invalid portfolio state');
+  const seen=new Set();
+  for(const p of s.positions){
+   if(!p||typeof p.symbol!=='string'||!p.symbol||seen.has(p.symbol)||!Number.isInteger(p.qty)||p.qty<1||!Number.isFinite(p.entry)||p.entry<=0||!Number.isFinite(p.entryFee)||p.entryFee<0||p.entryFee>p.qty*p.entry*SIM_FEE+0.01)throw Error('invalid position');
+   seen.add(p.symbol);
+  }
+  const invested=s.positions.reduce((sum,p)=>sum+p.qty*p.entry+p.entryFee,0);
+  if(Math.abs(s.cash+invested-SIM_CAPITAL)>0.05)throw Error('portfolio balance mismatch');
+  return s;
+ }catch(_){try{localStorage.removeItem(SIM_KEYS[strategy]);}catch(__){}return null;}
+}
 function writeSim(strategy,state){try{localStorage.setItem(SIM_KEYS[strategy],JSON.stringify(state));}catch(_){}}
 function portfolioRecommendations(ai,strategy){
  if(strategy==='technical')return ai?.freeAnalysis?.recommendations||ai?.recommendations||[];
@@ -114,13 +129,22 @@ function portfolioRecommendations(ai,strategy){
 }
 function startSim(m,ai,strategy){
  const recs=portfolioRecommendations(ai,strategy);
- const approved=new Set(recs.filter(r=>String(r.action||'').toUpperCase()==='AL').map(r=>String(r.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'')));
- const candidates=(m.bistStocks||[]).filter(x=>{
-  if(!x)return false;
-  const symbol=String(x.symbol||'').toUpperCase(),plain=symbol.replace('.IS',''),age=Date.now()-Date.parse(x.time||'');
-  const signal=approved.has(symbol.replace(/[^A-Z0-9.-]/g,''))||approved.has(plain.replace(/[^A-Z0-9.-]/g,''));
-  return signal&&x.ok!==false&&x.identityValid===true&&x.securityTypeVerified===true&&x.independentPriceVerified===true&&x.recommendationEligible!==false&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(age)&&age>=-3600000&&age<=120*3600000;
- }).sort((a,b)=>(b.change5d||0)-(a.change5d||0)).slice(0,5);
+ const approved=new Map();
+ recs.forEach((r,index)=>{
+  if(String(r.action||'').toUpperCase()!=='AL')return;
+  const asset=String(r.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
+  if(asset&&!approved.has(asset))approved.set(asset,{rank:index,confidence:Number.isFinite(Number(r.confidence))?Number(r.confidence):0});
+ });
+ const unique=new Map();
+ (m.bistStocks||[]).forEach(x=>{
+  if(!x)return;
+  const symbol=String(x.symbol||'').toUpperCase(),plain=symbol.replace('.IS',''),key=symbol.replace(/[^A-Z0-9.-]/g,'');
+  const signal=approved.get(key)||approved.get(plain.replace(/[^A-Z0-9.-]/g,''));
+  const age=Date.now()-Date.parse(x.time||'');
+  if(!signal||unique.has(symbol)||x.ok===false||x.identityValid!==true||x.securityTypeVerified!==true||x.independentPriceVerified!==true||x.recommendationEligible===false||!Number.isFinite(x.price)||x.price<=0||!Number.isFinite(age)||age< -3600000||age>120*3600000)return;
+  unique.set(symbol,{stock:x,signal});
+ });
+ const candidates=[...unique.values()].sort((a,b)=>a.signal.rank-b.signal.rank||b.signal.confidence-a.signal.confidence||(Number(b.stock.change5d)||0)-(Number(a.stock.change5d)||0)).slice(0,5).map(x=>x.stock);
  let cash=SIM_CAPITAL;const positions=[];
  candidates.forEach(x=>{const budget=16000,qty=Math.floor(budget/(x.price*(1+SIM_FEE)));if(qty<1)return;const gross=qty*x.price,fee=gross*SIM_FEE;cash-=gross+fee;positions.push({symbol:x.symbol,name:x.name,qty,entry:x.price,entryFee:fee,entryTime:x.time||null});});
  const state={version:1,strategy,startedAt:new Date().toISOString(),startingCapital:SIM_CAPITAL,cash,positions,feeRate:SIM_FEE,market:'BIST'};
@@ -136,7 +160,8 @@ function renderOnePortfolio(m,ai,strategy,reset=false){
  const stocks=new Map((m.bistStocks||[]).map(x=>[x.symbol,x]));
  tbody.innerHTML='';let liquidation=state.cash,missing=false,changed=false;
  state.positions.forEach(p=>{
-  const x=stocks.get(p.symbol),current=x&&Number.isFinite(x.price)&&x.price>0?x.price:null;
+  const x=stocks.get(p.symbol),age=x?.time?Date.now()-Date.parse(x.time):Infinity;
+  const current=x&&x.ok!==false&&Number.isFinite(x.price)&&x.price>0&&Number.isFinite(age)&&age>=-3600000&&age<=120*3600000?x.price:null;
   if(current!==null){if(p.lastPrice!==current||p.lastPriceTime!==x.time){p.lastPrice=current;p.lastPriceTime=x.time;changed=true;}}else missing=true;
   const mark=current??(Number.isFinite(p.lastPrice)&&p.lastPrice>0?p.lastPrice:p.entry);
   const gross=p.qty*mark,value=gross-gross*state.feeRate,cost=p.qty*p.entry+p.entryFee;
@@ -150,7 +175,7 @@ function renderOnePortfolio(m,ai,strategy,reset=false){
  put(prefix+'-value',money(liquidation));put(prefix+'-pnl',(pnl>=0?'+':'')+money(pnl));put(prefix+'-return',(ret>=0?'+':'')+fmt(ret)+'%');put(prefix+'-cash',money(state.cash));
  document.getElementById(prefix+'-pnl').className=pnl>=0?'sim-positive':'sim-negative';
  document.getElementById(prefix+'-return').className=pnl>=0?'sim-positive':'sim-negative';
- status.textContent='Başlangıç: '+new Date(state.startedAt).toLocaleString('tr-TR')+' · '+state.positions.length+' hisse · '+(missing?'Bazı hisselerde son bilinen fiyat kullanılıyor.':'Fiyatlar güncel.');
+ status.textContent='Başlangıç: '+new Date(state.startedAt).toLocaleString('tr-TR')+' · '+state.positions.length+' hisse · '+(missing?'En az bir fiyat eksik/eski; son bilinen fiyatla değerleme yapılıyor.':'Tüm pozisyon fiyatları 120 saat içinde güncellenmiş.');
  return {value:liquidation,pnl,ret,state};
 }
 function renderSimulation(m,ai,reset=false){
