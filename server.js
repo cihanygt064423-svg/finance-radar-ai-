@@ -1147,6 +1147,80 @@ async function configureTelegramWebhook() {
   console.error('[telegram] webhook setup exhausted; check outbound access to api.telegram.org and TELEGRAM_BOT_TOKEN');
 }
 
+
+/* Institutional research radar: primary-domain-only, 7-day active window. */
+const institutionSources = [
+  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',query:'site:isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
+  {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
+  {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',query:'site:akyatirim.com.tr hisse öneri model portföy'},
+  {market:'TR',name:'Yapı Kredi Yatırım',domain:'yk-yatirim.com.tr',query:'site:yk-yatirim.com.tr hisse öneri hedef fiyat'},
+  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
+  {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',query:'site:goldmansachs.com equity research stock rating price target'},
+  {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',query:'site:morganstanley.com equity research stock rating price target'},
+  {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',query:'site:jpmorgan.com equity research stock rating price target'},
+  {market:'US',name:'Bank of America',domain:'bankofamerica.com',query:'site:bankofamerica.com equity research stock rating price target'},
+  {market:'US',name:'Citi',domain:'citigroup.com',query:'site:citigroup.com equity research stock rating price target'}
+];
+let institutionalResearchCache={at:0,value:null};
+function xmlText(value){
+  return String(value||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
+    .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
+    .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").trim();
+}
+function xmlTag(item,tag){
+  const match=item.match(new RegExp('<'+tag+'(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/'+tag+'>','i'));
+  return match?xmlText(match[1]):'';
+}
+function domainMatches(value,domain){
+  try{const host=new URL(value).hostname.toLowerCase();return host===domain||host.endsWith('.'+domain);}catch(_){return false;}
+}
+function classifyInstitutionalHeadline(title){
+  const t=String(title||'').toLocaleLowerCase('en-US');
+  if(/\\b(sell|underperform|underweight|reduce|downgraded to sell)\\b|satış önerisi|endeks altı getiri/i.test(t))return 'SAT';
+  if(/\\b(buy|overweight|outperform|upgrade[d]? to buy)\\b|al tavsiyesi|endeks üstü getiri/i.test(t))return 'AL';
+  if(/\\b(hold|equal.weight|neutral|market.perform)\\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
+  return 'BELİRTİLMEMİŞ';
+}
+function extractInstitutionalDetails(title,market){
+  const target=String(title||'').match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|tp)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
+  const horizon=String(title||'').match(/(\\d{1,2})\\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
+  const ticker=market==='US'?(String(title||'').match(/\\(([A-Z]{1,5})\\)/)||[])[1]||null:(String(title||'').match(/\\b([A-Z]{4,5})\\b/)||[])[1]||null;
+  return {targetPrice:target?Number(target[1].replace(/,/g,'')):null,targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
+}
+async function fetchInstitutionResearch(source){
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:7d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
+  const xml=await fetchText(url);
+  const items=[...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
+  const now=Date.now(),cutoff=now-7*86400000,rows=[];
+  for(const item of items){
+    const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\\b[^>]*url=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/source>/i);
+    const sourceUrl=sourceTag?xmlText(sourceTag[1]):'';
+    const publisher=sourceTag?xmlText(sourceTag[2]):'';
+    const date=Date.parse(published);
+    if(!title||!Number.isFinite(date)||date<cutoff||date>now+3600000)continue;
+    // Keep only material published on the institution's own domain; aggregator coverage is not a bank recommendation.
+    if(!domainMatches(sourceUrl,source.domain)&&!domainMatches(link,source.domain))continue;
+    const details=extractInstitutionalDetails(title,source.market);
+    rows.push({id:crypto.createHash('sha1').update(source.name+'|'+title+'|'+published).digest('hex').slice(0,16),
+      market:source.market,institution:source.name,title,url:link,published:new Date(date).toISOString(),
+      action:classifyInstitutionalHeadline(title),...details,sourceDomain:source.domain,publisher:publisher||source.name});
+  }
+  return rows;
+}
+async function getInstitutionalResearch(){
+  if(institutionalResearchCache.value&&Date.now()-institutionalResearchCache.at<30*60*1000)return institutionalResearchCache.value;
+  const results=await Promise.all(institutionSources.map(async source=>{
+    try{return {source,rows:await fetchInstitutionResearch(source),error:null};}
+    catch(error){console.warn('[institutional] '+source.name+' feed failed:',String(error&&error.message||error).slice(0,120));return {source,rows:[],error:'Kaynak şu an okunamadı'};}
+  }));
+  const reports=results.flatMap(x=>x.rows).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));
+  const value={updatedAt:new Date().toISOString(),activeWindowDays:7,archiveWindowDays:30,
+    coverage:{TR:results.filter(x=>x.source.market==='TR').map(x=>({institution:x.source.name,available:!x.error,count:x.rows.length})),
+      US:results.filter(x=>x.source.market==='US').map(x=>({institution:x.source.name,available:!x.error,count:x.rows.length}))},
+    reports,sourcePolicy:'Yalnızca kurumun kendi alan adında yayımlanan ve son 7 güne ait içerikler. Başlıkta açıkça yazmayan AL/SAT görüşü, hedef fiyat veya vade üretilmez.'};
+  institutionalResearchCache={at:Date.now(),value};return value;
+}
+
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
 
@@ -1160,6 +1234,10 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/api/datacedar/status'){
     const checks=[...dataCedarChecks.values()];
     res.writeHead(200,headers);return res.end(JSON.stringify({...dataCedarStatus,checkedSymbols:checks.length,verifiedSymbols:checks.filter(x=>x.verified).map(x=>x.sid),failedSymbols:checks.filter(x=>!x.verified).slice(0,30)}));
+  }
+  if(req.url==='/api/institutional-research'){
+    try{const data=await getInstitutionalResearch();res.writeHead(200,headers);return res.end(JSON.stringify(data));}
+    catch(e){console.warn('[institutional] refresh failed:',String(e&&e.message||e).slice(0,140));res.writeHead(502,headers);return res.end(JSON.stringify({error:'Kurum araştırma akışı şu anda alınamıyor'}));}
   }
   if(req.url==='/api/calendar'){
     try{const data=await getEconomicCalendar();res.writeHead(200,headers);return res.end(JSON.stringify(data));}
