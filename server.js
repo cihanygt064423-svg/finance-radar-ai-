@@ -1323,7 +1323,9 @@ async function fetchInstitutionResearch(source){
   }catch(error){console.warn('[institutional] '+source.name+' RSS failed:',String(error&&error.message||error).slice(0,100));}
   institutionalSourceStatus[source.name]={pageOk,rssOk,checkedAt:new Date().toISOString()};
   const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'||row.recordType==='official_recommendation'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
-  return [...unique.values()];
+  const finalRows=[...unique.values()];
+  console.log('[institutional] '+source.name+' page='+pageOk+' rss='+rssOk+' total='+finalRows.length+' explicitCalls='+finalRows.filter(x=>['AL','SAT'].includes(x.action)&&x.ticker).length);
+  return finalRows;
 }
 async function getInstitutionalResearch(){
   if(institutionalResearchCache.value&&Date.now()-institutionalResearchCache.at<30*60*1000)return institutionalResearchCache.value;
