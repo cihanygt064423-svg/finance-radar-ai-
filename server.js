@@ -677,7 +677,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         const catalog=await catalogResponse.json();
         const supported=new Set((catalog.models||[])
           .filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent'))
-          .map(x=>String(x.name||'').replace(/^models\\//,'')));
+          .map(x=>String(x.name||'').replace('models/','')));
         const discovered=preferredModels.filter(x=>supported.has(x));
         if(discovered.length) models=discovered;
         console.log('[ai] Gemini model discovery; supported preferred models='+models.join(','));
