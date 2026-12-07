@@ -52,7 +52,7 @@
 <dialog class="news-dialog" id="news-dialog"><div class="news-dialog-meta" id="news-dialog-meta"></div><h2 id="news-dialog-title"></h2><p id="news-dialog-summary"></p><div class="news-dialog-actions"><a id="news-dialog-link" href="#" target="_blank" rel="noopener noreferrer">Orijinal haberi aç ↗</a><button type="button" id="news-dialog-close">Kapat</button></div></dialog>
 <section class="card news-full-list" id="news-full-list" hidden><div class="head"><h3>Tüm haberler</h3><span class="tag" id="news-count">—</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></section><section class="grid">
 <article class="card span-12" id="free-technical-card"><div class="head"><h3>ÜCRETSİZ TEKNİK TARAMA</h3><span class="tag" id="free-status">Kural tabanlı · ücretsiz</span></div><div id="free-headline" class="metric" style="font-size:15px">BIST ve ABD hisseleri analiz ediliyor</div><div id="free-text" class="placeholder ai-summary">Ücretsiz teknik tarama hazırlanıyor.</div><div id="free-meta" class="placeholder">SMA20/50 · RSI · momentum · hacim</div><div id="data-quality" class="placeholder">Veri kalitesi hesaplanıyor…</div><div id="free-recommendations"></div></article>
-<article class="card ai span-12" id="generative-ai-card"><div class="head"><h3>YAPAY ZEKÂ ANALİZİ</h3><span class="tag" id="ai-status">Gemini ücretsiz katman · bekleniyor</span></div><div id="ai-headline" class="metric" style="font-size:15px">Üretken AI piyasa değerlendirmesi hazırlanıyor</div><div id="ai-text" class="placeholder ai-summary">Veri taraması tamamlandığında yapay zekâ yorumu burada gösterilecek.</div><div id="ai-meta" class="placeholder">AI yorumu, ücretsiz teknik taramadan ayrı gösterilir.</div></article>
+<article class="card ai span-12" id="generative-ai-card"><div class="head"><h3>YAPAY ZEKÂ ANALİZİ</h3><span class="tag" id="ai-status">Gemini ücretsiz katman · bekleniyor</span></div><div id="ai-headline" class="metric" style="font-size:15px">Üretken AI piyasa değerlendirmesi hazırlanıyor</div><div id="ai-text" class="placeholder ai-summary">Veri taraması tamamlandığında yapay zekâ yorumu burada gösterilecek.</div><div id="ai-meta" class="placeholder">AI yorumu, ücretsiz teknik taramadan ayrı gösterilir.</div><div id="ai-recommendations"></div></article>
 <article class="card span-4" id="index-bist"><div class="head"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div id="bist100" class="metric">—</div><div id="bist100-meta" class="placeholder">Veri bekleniyor</div></article>
 <article class="card span-4" id="index-sp500"><div class="head"><h3>S&amp;P 500</h3><span class="tag">ABD benchmark</span></div><div id="sp500" class="metric">—</div><div id="sp500-meta" class="placeholder">Veri bekleniyor</div></article>
 <article class="card span-4" id="index-nasdaq"><div class="head"><h3>Nasdaq Composite</h3><span class="tag">ABD benchmark</span></div><div id="nasdaq" class="metric">—</div><div id="nasdaq-meta" class="placeholder">Veri bekleniyor</div></article>
@@ -154,6 +154,22 @@ function renderAi(ai,market,freeData){
   el.append(section);
  });
  if(!recommendations.length)el.innerHTML='<div class="empty">Güncel teknik sinyal bulunmuyor. Veri veya koşullar yetersizse işlem yapılmaması tercih edilir.</div>';
+ const aiEl=document.getElementById('ai-recommendations');
+ if(aiEl){
+  aiEl.innerHTML='';
+  const picks=Array.isArray(ai.aiRecommendations)?ai.aiRecommendations:[];
+  const heading=document.createElement('div');heading.className='market-heading';heading.textContent='GEMINI HİSSE KARARLARI · BIST';aiEl.append(heading);
+  if(!picks.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Gemini bu raporda doğrulanmış BIST hissesi için işlem sinyali üretmedi. Nakit korunuyor.';aiEl.append(empty);}
+  picks.forEach(r=>{
+   const card=document.createElement('div');card.className='recommendation';
+   const top=document.createElement('div');top.className='rec-top';
+   const title=document.createElement('b');title.textContent=(r.companyName?r.companyName+' · ':'')+String(r.asset||'').replace('.IS','');
+   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent=(r.action||'BEKLE')+' · '+(r.confidence??'—')+'/100';
+   top.append(title,badge);
+   const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Fiyat: '+(r.entry||'belirlenmiyor')+' · Vade: '+(r.horizon||'1-5 işlem günü')+'\nGerekçe: '+(r.reason||'Gerekçe sunulmadı')+'\nRisk: '+(r.risk||'Belirtilmedi');
+   card.append(top,detail);aiEl.append(card);
+  });
+ }
 }
 function renderDataQuality(q){
  const el=document.getElementById('data-quality');if(!el)return;
@@ -214,7 +230,35 @@ function startSim(m,ai,strategy,free){
  let cash=SIM_CAPITAL;const positions=[];
  candidates.forEach(x=>{const budget=16000,qty=Math.floor(budget/(x.price*(1+SIM_FEE)));if(qty<1)return;const gross=qty*x.price,fee=gross*SIM_FEE;cash-=gross+fee;positions.push({symbol:x.symbol,name:x.name,qty,entry:x.price,entryFee:fee,entryTime:x.time||null});});
  const state={version:1,strategy,startedAt:new Date().toISOString(),startingCapital:SIM_CAPITAL,cash,positions,feeRate:SIM_FEE,market:'BIST'};
+ state.processedSignals=[];
  writeSim(strategy,state);return state;
+}
+function applyNewPortfolioBuys(state,m,ai,strategy,free){
+ const recs=portfolioRecommendations(ai,strategy,free);
+ if(!Array.isArray(recs)||!recs.length)return false;
+ if(!Array.isArray(state.processedSignals))state.processedSignals=[];
+ const stocks=new Map((m.bistStocks||[]).map(x=>[String(x.symbol||'').toUpperCase(),x]));
+ let changed=false;
+ recs.forEach(r=>{
+  if(String(r.action||'').toUpperCase()!=='AL')return;
+  const asset=String(r.asset||'').toUpperCase();
+  const stock=stocks.get(asset)||stocks.get(asset.replace('.IS','')+'.IS');
+  if(!stock)return;
+  const date=String(stock.time||'').slice(0,10),signalId=[strategy,stock.symbol,'AL',date].join('|');
+  if(!date||state.processedSignals.includes(signalId))return;
+  state.processedSignals.push(signalId);changed=true;
+  const age=Date.now()-Date.parse(stock.time||'');
+  const alreadyHeld=state.positions.some(p=>p.symbol===stock.symbol);
+  const valid=stock.ok!==false&&stock.identityValid===true&&stock.securityTypeVerified===true&&stock.independentPriceVerified===true&&stock.recommendationEligible!==false&&Number.isFinite(stock.price)&&stock.price>0&&Number.isFinite(age)&&age>=-3600000&&age<=120*3600000;
+  if(!valid||alreadyHeld||state.positions.length>=5||state.cash<1000)return;
+  const budget=Math.min(16000,state.cash),qty=Math.floor(budget/(stock.price*(1+SIM_FEE)));
+  if(qty<1)return;
+  const gross=qty*stock.price,fee=gross*SIM_FEE;
+  state.cash-=gross+fee;
+  state.positions.push({symbol:stock.symbol,name:stock.name||stock.symbol,qty,entry:stock.price,entryFee:fee,entryTime:stock.time||null});
+ });
+ if(changed)writeSim(strategy,state);
+ return changed;
 }
 function renderOnePortfolio(m,ai,strategy,reset=false,free){
  const prefix=strategy==='technical'?'sim-tech':'sim-ai';
@@ -223,6 +267,7 @@ function renderOnePortfolio(m,ai,strategy,reset=false,free){
  let state=reset?null:readSim(strategy);
  if(!state&&!ready){status.textContent='İki stratejiyi aynı anda başlatmak için Gemini raporunun yapılandırılmış sinyalleri bekleniyor.';tbody.innerHTML='<tr><td colspan="6">Henüz başlatılmadı; başlangıç tarihi eşit tutulacak.</td></tr>';['value','pnl','return','cash'].forEach(k=>put(prefix+'-'+k,'—'));return null;}
  if(!state)state=startSim(m,ai,strategy,free);
+ applyNewPortfolioBuys(state,m,ai,strategy,free);
  const stocks=new Map((m.bistStocks||[]).map(x=>[x.symbol,x]));
  tbody.innerHTML='';let liquidation=state.cash,missing=false,changed=false;
  state.positions.forEach(p=>{
