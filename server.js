@@ -522,6 +522,10 @@ async function allData() {
   const usExchangeCounts=usResults.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.exchangeName||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
   const usOutsidePrimary=usResults.filter(x=>x&&x.ok&&!/^(NMS|NYQ|NASDAQ|NYSE)/i.test(String(x.exchangeName||''))).map(x=>({symbol:x.symbol,exchangeName:x.exchangeName}));
   console.log('[exchange] US venues '+JSON.stringify(usExchangeCounts)+'; outside NYSE/Nasdaq '+JSON.stringify(usOutsidePrimary));
+  const bistExchangeCounts=bistResults.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.exchangeName||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
+  const currencyCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.currency||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
+  const quoteTypeCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.quoteType||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
+  console.log('[data-meta] BIST venues '+JSON.stringify(bistExchangeCounts)+'; currencies '+JSON.stringify(currencyCounts)+'; quote types '+JSON.stringify(quoteTypeCounts));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
