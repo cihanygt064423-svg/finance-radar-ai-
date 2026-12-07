@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 const PORT = Number(process.env.PORT || 10000);
 const cache = new Map();
 const TTL = 60_000;
@@ -687,7 +688,15 @@ const server=http.createServer(async(req,res)=>{
   const filePath=path.join(__dirname,'public',file);
   fs.readFile(filePath,(err,body)=>{if(err){res.writeHead(404);return res.end('Not found');}res.writeHead(200,{'Content-Type':file.endsWith('.html')?'text/html; charset=utf-8':'application/octet-stream'});res.end(body);});
 });
-server.listen(PORT,'0.0.0.0',()=>{console.log('Finance Radar listening on '+PORT);scheduleDailyAiCheck();refreshDashboard();});async function safeUsCpi() {
+function validateFrontendScripts() {
+  const htmlPath=path.join(__dirname,'public','index.html');
+  const html=fs.readFileSync(htmlPath,'utf8');
+  const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  if(!scripts.length) throw new Error('Frontend inline script bulunamadı');
+  scripts.forEach((match,i)=>new vm.Script(match[1],{filename:'public/index.html:inline-script-'+(i+1)}));
+  console.log('[smoke] '+scripts.length+' frontend inline script(s) parsed successfully');
+}
+server.listen(PORT,'0.0.0.0',()=>{validateFrontendScripts();console.log('Finance Radar listening on '+PORT);scheduleDailyAiCheck();refreshDashboard();});async function safeUsCpi() {
   return cached('macro:us-cpi',async()=>{
     try {
       const year=new Date().getUTCFullYear();
