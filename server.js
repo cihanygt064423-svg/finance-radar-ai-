@@ -1194,7 +1194,7 @@ function extractInstitutionalDetails(title,market,context=''){
   const target=text.match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|kar al|take profit|tp)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
   const stop=text.match(/(?:stop loss|zarar durdur|stop)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
   const horizon=text.match(/(\d{1,2})\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
-  const ticker=market==='US'?(text.match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(text.match(/\b([A-Z]{4,5})\b/)||[])[1]||null;
+  const ticker=market==='US'?(String(title||'').match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(String(title||'').match(/\b([A-Z]{4,5})\b/)||[])[1]||(String(context||'').match(/(?:hisse|kod|ticker)\s*[:：-]\s*([A-Z]{4,5})\b/i)||[])[1]||null;
   const number=x=>x?Number(x[1].replace(/,/g,'')):null;
   return {targetPrice:number(target),stopPrice:number(stop),targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
@@ -1223,7 +1223,7 @@ function parseInstitutionHtml(source,html){
     const combined=title+' '+context;
     rows.push({id:crypto.createHash('sha1').update(source.name+'|'+url+'|'+date.toISOString()).digest('hex').slice(0,16),
       market:source.market,institution:source.name,title,url,published:date.toISOString(),
-      action:classifyInstitutionalHeadline(combined),...detail,sourceDomain:source.domain,publisher:source.name,
+      action:classifyInstitutionalHeadline(title),...detail,sourceDomain:source.domain,publisher:source.name,
       contentType:/\.pdf(?:$|\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
   }
   // İş Yatırım's public tracking list exposes ticker, recommendation, target price and recommendation date in a table.
