@@ -1182,11 +1182,12 @@ function decodeInstitutionHtml(value){
     .replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(Number(n))).replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi,' ')
     .replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();
 }
-function classifyInstitutionalHeadline(title){
-  const t=String(title||'').toLocaleLowerCase('en-US');
-  if(/\b(sell|underperform|underweight|reduce|downgraded to sell|rating.*sell)\b|satış önerisi|sat tavsiyesi|endeks altı getiri/i.test(t))return 'SAT';
-  if(/\b(upgraded to buy|buy rating|rating.*buy|overweight|outperform|initiates.*buy|buy recommendation)\b|al tavsiyesi|al önerisi|endeks üstü getiri/i.test(t))return 'AL';
-  if(/\b(hold rating|rating.*hold|equal.weight|neutral|market.perform)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
+function classifyInstitutionalHeadline(title,context=''){
+  const t=(String(title||'')+' '+String(context||'')).toLocaleLowerCase('en-US');
+  // Require explicit recommendation language; do not infer a call from generic market commentary.
+  if(/\b(sell|underperform|underweight|reduce|downgraded to sell|rating\s*[:=-]?\s*sell|recommendation\s*[:=-]?\s*sell)\b|satış önerisi|sat tavsiyesi|endeks altı getiri/i.test(t))return 'SAT';
+  if(/\b(buy|overweight|outperform|initiates\s+.*buy|rating\s*[:=-]?\s*buy|recommendation\s*[:=-]?\s*buy)\b|al tavsiyesi|al önerisi|endeks üstü getiri/i.test(t))return 'AL';
+  if(/\b(hold|equal.weight|neutral|market.perform|rating\s*[:=-]?\s*hold|recommendation\s*[:=-]?\s*hold)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
   return 'BELİRTİLMEMİŞ';
 }
 function extractInstitutionalDetails(title,market,context=''){
@@ -1220,10 +1221,10 @@ function parseInstitutionHtml(source,html){
     const date=parseInstitutionDate(context)||parseInstitutionDate(title);
     if(!date||date.getTime()<cutoff||date.getTime()>now+86400000)continue;
     const detail=extractInstitutionalDetails(title,source.market,context);
-    const combined=title+' '+context;
+    const action=classifyInstitutionalHeadline(title,context);
     rows.push({id:crypto.createHash('sha1').update(source.name+'|'+url+'|'+date.toISOString()).digest('hex').slice(0,16),
       market:source.market,institution:source.name,title,url,published:date.toISOString(),
-      action:classifyInstitutionalHeadline(title),...detail,sourceDomain:source.domain,publisher:source.name,
+      action,...detail,sourceDomain:source.domain,publisher:source.name,
       contentType:/\.pdf(?:$|\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
   }
   // İş Yatırım's public tracking list exposes ticker, recommendation, target price and recommendation date in a table.
