@@ -218,6 +218,7 @@ async function runDataCedarVerification(records) {
       } catch(error) {
         const message=String(error&&error.message||error).slice(0,100);
         dataCedarStatus.lastError=message;
+        console.warn('[datacedar] batch failed',batch.map(x=>x.sid).join(','),message);
         for(const x of batch) {
           dataCedarChecks.set(x.symbol,{verified:false,status:'unavailable',sid:x.sid,reason:message});
           dataCedarStatus.checked++;dataCedarStatus.unavailable++;
@@ -241,7 +242,7 @@ async function runDataCedarVerification(records) {
       dashboardData.aiAnalysis=latestAiAnalysis;
       cache.set('dashboard',{value:dashboardData,at:dashboardAt});
     }
-    console.log('[datacedar] verification complete '+dataCedarStatus.verified+'/'+dataCedarStatus.total+' verified; mismatched '+dataCedarStatus.mismatched+'; unavailable '+dataCedarStatus.unavailable);
+    console.log('[datacedar] verification complete '+dataCedarStatus.verified+'/'+dataCedarStatus.total+' verified; mismatched '+dataCedarStatus.mismatched+'; unavailable '+dataCedarStatus.unavailable+'; lastError '+(dataCedarStatus.lastError||'none'));
   } catch(error) {
     dataCedarStatus={...dataCedarStatus,state:'failed',lastError:String(error&&error.message||error).slice(0,140)};
     console.warn('[datacedar] verification failed:',dataCedarStatus.lastError);
