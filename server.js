@@ -1168,7 +1168,7 @@ function xmlText(value){
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").trim();
 }
 function xmlTag(item,tag){
-  const pattern='<'+tag+'(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/'+tag+'>';
+  const pattern='<'+tag+'[^>]*>([\\s\\S]*?)</'+tag+'>';
   const match=item.match(new RegExp(pattern,'i'));
   return match?xmlText(match[1]):'';
 }
