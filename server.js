@@ -1109,7 +1109,8 @@ const server=http.createServer(async(req,res)=>{
   }
   if(req.url==='/api/market'||req.url==='/api/dashboard'){
     if(dashboardData){
-      res.writeHead(200,headers);res.end(JSON.stringify(dashboardData));
+      const responseData={...dashboardData,freeTechnicalAnalysis:buildQuantFallback(dashboardData.market||{},'Ücretsiz teknik tarama, Gemini AI analizinden bağımsız üretilir.')};
+      res.writeHead(200,headers);res.end(JSON.stringify(responseData));
       if(Date.now()-dashboardAt>TTL) refreshDashboard();
       return;
     }
