@@ -109,6 +109,147 @@ async function yahooStock(symbol) {
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
 
+
+// DataCedar bağımsız günlük kapanış doğrulaması.
+// Explorer planı: en fazla 3 sembol/istek ve 1 istek/sn. Tüm evren arka planda taranır.
+let dataCedarStatus = {
+  configured: !!process.env.DATACEDAR_API_KEY,
+  state: process.env.DATACEDAR_API_KEY ? 'pending' : 'missing_key',
+  provider: 'DataCedar',
+  startedAt: null,
+  completedAt: null,
+  checked: 0,
+  verified: 0,
+  mismatched: 0,
+  unavailable: 0,
+  total: 0,
+  lastError: ''
+};
+let dataCedarRunning = false;
+let dataCedarLastRun = 0;
+const dataCedarChecks = new Map();
+
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+function dataCedarSid(x) {
+  const symbol=String(x&&x.symbol||'').toUpperCase();
+  if(symbol.endsWith('.IS')) return 'bist:'+symbol.slice(0,-3).toLowerCase();
+  const venue=String(x&&x.exchangeName||'').toUpperCase();
+  const exchange=/^(NMS|NASDAQ)/.test(venue)?'nasdaq':/^(NYQ|NYSE)/.test(venue)?'nyse':'';
+  return exchange?exchange+':'+symbol.toLowerCase():'';
+}
+async function dataCedarBatch(sids) {
+  const url='https://api.datacedar.com/v3/stocks/bars?'+new URLSearchParams({
+    symbols:sids.join(','),timeframe:'1d',order:'desc',limit:'2'
+  }).toString();
+  const response=await fetch(url,{
+    signal:AbortSignal.timeout(15000),
+    headers:{'X-API-Key':process.env.DATACEDAR_API_KEY,'Accept':'application/json','User-Agent':'FinanceRadarAI/1.0'}
+  });
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok) {
+    const code=body&&body.error&&body.error.code||'HTTP_'+response.status;
+    throw new Error(String(code).slice(0,100));
+  }
+  if(!body||!body.data||typeof body.data!=='object') throw new Error('INVALID_RESPONSE');
+  return body.data;
+}
+function assessDataCedarMatch(record,bars,sid) {
+  const rows=Array.isArray(bars)?bars:[];
+  if(!rows.length) return {verified:false,status:'unavailable',reason:'DataCedar günlük bar bulunamadı',sid};
+  const newest=[...rows].sort((a,b)=>Number(b.ts_ms)-Number(a.ts_ms))[0];
+  const externalClose=Number(newest.close), yahooClose=Number(record.price);
+  const externalTime=new Date(Number(newest.ts_ms)).toISOString();
+  const yahooDate=String(record.time||'').slice(0,10), externalDate=externalTime.slice(0,10);
+  const currency=String(record.currency||'').toUpperCase();
+  const externalCurrency=String((record.symbol||'').endsWith('.IS')?'TRY':'USD');
+  const diffPct=Number.isFinite(externalClose)&&yahooClose>0?Math.abs(externalClose/yahooClose-1)*100:null;
+  const dateMatch=!!yahooDate&&yahooDate===externalDate;
+  const currencyMatch=currency===externalCurrency;
+  const priceMatch=Number.isFinite(diffPct)&&diffPct<=0.5;
+  const verified=dateMatch&&currencyMatch&&priceMatch;
+  return {
+    verified,status:verified?'verified': 'mismatch',sid,
+    yahooDate,externalDate,dateMatch,currencyMatch,
+    yahooClose,externalClose,diffPct:Number.isFinite(diffPct)?Number(diffPct.toFixed(4)):null,
+    externalCurrency,reason:verified?'Tarih, para birimi ve kapanış fiyatı eşleşti':
+      (!dateMatch?'Son işlem tarihi eşleşmedi':!currencyMatch?'Para birimi eşleşmedi':'Kapanış farkı %0,5 sınırını aştı')
+  };
+}
+function applyDataCedarChecks(market) {
+  for(const list of [market.bistStockChecks||[],market.usStockChecks||[]]) {
+    for(const x of list) {
+      const check=dataCedarChecks.get(x.symbol);
+      x.independentPriceVerified=!!(check&&check.verified);
+      x.independentPriceCheck=check||null;
+    }
+  }
+  market.bistStocks=(market.bistStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
+  market.usStocks=(market.usStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
+  market.stocks=market.bistStocks;
+}
+async function runDataCedarVerification(records) {
+  if(!process.env.DATACEDAR_API_KEY) {
+    dataCedarStatus={...dataCedarStatus,configured:false,state:'missing_key',lastError:'DATACEDAR_API_KEY ortam değişkeni bulunamadı'};
+    return;
+  }
+  if(dataCedarRunning||Date.now()-dataCedarLastRun<6*60*60*1000) return;
+  dataCedarRunning=true;dataCedarLastRun=Date.now();
+  const unique=new Map();
+  for(const x of records) if(x&&x.ok&&Number.isFinite(x.price)) {
+    const sid=dataCedarSid(x);
+    if(sid) unique.set(x.symbol,{...x,sid});
+  }
+  const queue=[...unique.values()];
+  dataCedarStatus={configured:true,state:'running',provider:'DataCedar',startedAt:new Date().toISOString(),completedAt:null,checked:0,verified:0,mismatched:0,unavailable:0,total:queue.length,lastError:''};
+  try {
+    for(let i=0;i<queue.length;i+=3) {
+      if(i>0) await wait(1100);
+      const batch=queue.slice(i,i+3);
+      try {
+        const payload=await dataCedarBatch(batch.map(x=>x.sid));
+        for(const x of batch) {
+          const check=assessDataCedarMatch(x,payload[x.sid],x.sid);
+          dataCedarChecks.set(x.symbol,check);
+          dataCedarStatus.checked++;
+          if(check.verified)dataCedarStatus.verified++;
+          else if(check.status==='mismatch')dataCedarStatus.mismatched++;
+          else dataCedarStatus.unavailable++;
+        }
+      } catch(error) {
+        const message=String(error&&error.message||error).slice(0,100);
+        dataCedarStatus.lastError=message;
+        for(const x of batch) {
+          dataCedarChecks.set(x.symbol,{verified:false,status:'unavailable',sid:x.sid,reason:message});
+          dataCedarStatus.checked++;dataCedarStatus.unavailable++;
+        }
+        // Kimlik/yetki/plan hatalarında kalan istekleri boşa harcama.
+        if(/AUTH_|HISTORY_LIMIT|BATCH_TOO_LARGE|RATE_LIMIT_SUSTAINED/.test(message)) break;
+      }
+      if(dashboardData&&dashboardData.market) {
+        applyDataCedarChecks(dashboardData.market);
+        dashboardData.dataQuality=buildDataQuality(dashboardData.market,dashboardData.macro||{});
+        latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız kapanış kontrolü sürüyor; yalnızca eşleşen semboller doğrulama kapısından geçebilir.');
+        dashboardData.aiAnalysis=latestAiAnalysis;
+        cache.set('dashboard',{value:dashboardData,at:dashboardAt});
+      }
+    }
+    dataCedarStatus={...dataCedarStatus,state:'completed',completedAt:new Date().toISOString()};
+    if(dashboardData&&dashboardData.market) {
+      applyDataCedarChecks(dashboardData.market);
+      dashboardData.dataQuality=buildDataQuality(dashboardData.market,dashboardData.macro||{});
+      latestAiAnalysis=buildQuantFallback(dashboardData.market,'DataCedar bağımsız fiyat doğrulaması tamamlandı.');
+      dashboardData.aiAnalysis=latestAiAnalysis;
+      cache.set('dashboard',{value:dashboardData,at:dashboardAt});
+    }
+    console.log('[datacedar] verification complete '+dataCedarStatus.verified+'/'+dataCedarStatus.total+' verified; mismatched '+dataCedarStatus.mismatched+'; unavailable '+dataCedarStatus.unavailable);
+  } catch(error) {
+    dataCedarStatus={...dataCedarStatus,state:'failed',lastError:String(error&&error.message||error).slice(0,140)};
+    console.warn('[datacedar] verification failed:',dataCedarStatus.lastError);
+  } finally {
+    dataCedarRunning=false;
+  }
+}
+
 function decode(s='') { return s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&nbsp;/gi,' ').replace(/&apos;/gi,"'").replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&#x([0-9a-f]+);/gi,(_,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n)).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim(); }
 async function rss(url, source) {
   const xml=await fetchText(url);
@@ -403,11 +544,12 @@ function buildDataQuality(market,macro={}) {
   const fullIdentity=stockChecks.filter(x=>x.identityVerified).length;
   const historyGood=stockChecks.filter(x=>x.historyIntegrity).length;
   const volumeGood=stockChecks.filter(x=>x.volumeUsable).length;
-  const externalCrossCheck={performed:false,provider:'Bağımsız ikinci sağlayıcı bağlanmadı',verified:0,total:stockChecks.length,note:'Fiyatlar ikinci bir bağımsız sağlayıcıyla karşılaştırılmadı. Stooq otomatik CSV erişimi anahtar/CAPTCHA gerektirdiğinden ve BIST için bağımsız bir veri anahtarı yapılandırılmadığından fiyat doğruluğu teyit edilmiş sayılmıyor.'};
-  const ratios={identity:stockChecks.length?fullIdentity/stockChecks.length:0,priceAccuracy:0,freshness:stockChecks.length?freshStocks/stockChecks.length:0,history:stockChecks.length?historyGood/stockChecks.length:0,volume:stockChecks.length?volumeGood/stockChecks.length:0};
+  const verifiedCount=stockChecks.filter(x=>{const c=dataCedarChecks.get(x.symbol);return !!(c&&c.verified);}).length;
+  const externalCrossCheck={performed:dataCedarStatus.checked>0,provider:'DataCedar · bağımsız günlük kapanış',state:dataCedarStatus.state,verified:verifiedCount,total:stockChecks.length,checked:dataCedarStatus.checked,mismatched:dataCedarStatus.mismatched,unavailable:dataCedarStatus.unavailable,note:dataCedarStatus.state==='completed'?'Her sembolün son tamamlanmış kapanışı tarih, para birimi ve en fazla %0,5 fiyat farkıyla karşılaştırıldı.':'DataCedar doğrulaması sürüyor veya tamamlanmadı; doğrulanmayan sembollerde AL/SAT kapalı.'};
+  const ratios={identity:stockChecks.length?fullIdentity/stockChecks.length:0,priceAccuracy:stockChecks.length?verifiedCount/stockChecks.length:0,freshness:stockChecks.length?freshStocks/stockChecks.length:0,history:stockChecks.length?historyGood/stockChecks.length:0,volume:stockChecks.length?volumeGood/stockChecks.length:0};
   const rawScore=Math.round(100*(ratios.identity*.25+ratios.priceAccuracy*.30+ratios.freshness*.20+ratios.history*.15+ratios.volume*.10));
-  const score=Math.min(69,rawScore);
-  return {checkedAt:new Date().toISOString(),score,status:'BAĞIMSIZ FİYAT DOĞRULAMASI EKSİK',rawScore,scoreCapReason:'İkinci veri sağlayıcısı karşılaştırması yapılmadığı için puan 69 ile sınırlandırılır.',
+  const score=dataCedarStatus.state==='completed'&&verifiedCount===stockChecks.length?rawScore:Math.min(69,rawScore);
+  return {checkedAt:new Date().toISOString(),score,status:dataCedarStatus.state==='completed'&&verifiedCount===stockChecks.length?'BAĞIMSIZ FİYAT DOĞRULAMASI TAMAMLANDI':'BAĞIMSIZ FİYAT DOĞRULAMASI EKSİK',rawScore,scoreCapReason:score<70?'Tüm takip evreni bağımsız kaynakla doğrulanmadığı için puan 69 ile sınırlandırılır.':'',
     stockCoverage:{available:stockChecks.filter(x=>x.available).length,total:stockChecks.length,fresh:freshStocks,withIndicators:indicatorStocks},
     identityCoverage:{verified:fullIdentity,marketMatched,total:stockChecks.length,quoteTypeReported:stockChecks.filter(x=>x.quoteTypeReported).length,quoteTypeMissing:stockChecks.filter(x=>!x.quoteTypeReported).length,unverified:stockChecks.filter(x=>!x.identityVerified).map(x=>({symbol:x.symbol,name:x.name,providerName:x.providerName,providerSymbol:x.providerSymbol,quoteType:x.quoteType,exchangeName:x.exchangeName,marketIdentityMatched:x.marketIdentityMatched,securityTypeVerified:x.securityTypeVerified})).slice(0,40)},
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
@@ -555,6 +697,11 @@ async function allData() {
     .sort((a,b)=>new Date(b.published)-new Date(a.published))
     .filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i).slice(0,12);
   const analysis=buildMarketAssessment(market,{});
+  applyDataCedarChecks(market);
+  const verificationUniverse=[...bistResults,...usResults];
+  if(process.env.DATACEDAR_API_KEY&&!dataCedarRunning&&Date.now()-dataCedarLastRun>=6*60*60*1000) {
+    runDataCedarVerification(verificationUniverse).catch(err=>console.warn('[datacedar] worker error:',String(err&&err.message||err).slice(0,120)));
+  }
   const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   mapLimit(news,3,translateNewsItem).then(async translatedNews=>{
     if(dashboardData){dashboardData={...dashboardData,news:translatedNews};cache.set('dashboard',{value:dashboardData,at:dashboardAt});}
@@ -666,6 +813,10 @@ async function getEconomicCalendar() {
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
   if(req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
+  if(req.url==='/api/datacedar/status'){
+    const checks=[...dataCedarChecks.values()];
+    res.writeHead(200,headers);return res.end(JSON.stringify({...dataCedarStatus,checkedSymbols:checks.length,verifiedSymbols:checks.filter(x=>x.verified).map(x=>x.sid),failedSymbols:checks.filter(x=>!x.verified).slice(0,30)}));
+  }
   if(req.url==='/api/calendar'){
     try{const data=await getEconomicCalendar();res.writeHead(200,headers);return res.end(JSON.stringify(data));}
     catch(e){console.warn('[calendar] fetch failed:',String(e&&e.message||e).slice(0,140));res.writeHead(502,headers);return res.end(JSON.stringify({error:'Ekonomik takvim şu anda alınamıyor'}));}
