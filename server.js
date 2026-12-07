@@ -1162,6 +1162,7 @@ const institutionSources = [
   {market:'US',name:'Citi',domain:'citigroup.com',researchUrl:'https://www.citigroup.com/global/insights/research',query:'site:citigroup.com equity research stock rating price target'}
 ];
 let institutionalResearchCache={at:0,value:null};
+let institutionalSourceStatus={};
 function xmlText(value){
   return String(value||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1')
     .replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>')
@@ -1247,14 +1248,15 @@ function parseInstitutionHtml(source,html){
   return rows;
 }
 async function fetchInstitutionResearch(source){
-  const out=[];
+  const out=[];let pageOk=false,rssOk=false;
   try{
     const html=await fetchText(source.researchUrl);
-    out.push(...parseInstitutionHtml(source,html));
+    out.push(...parseInstitutionHtml(source,html));pageOk=true;
   }catch(error){console.warn('[institutional] '+source.name+' official page failed:',String(error&&error.message||error).slice(0,100));}
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   try{
     const xml=await fetchText(url);
+    rssOk=true;
     const items=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
     const now=Date.now(),cutoff=now-30*86400000;
     for(const item of items){
@@ -1271,6 +1273,7 @@ async function fetchInstitutionResearch(source){
         contentType:'Kurum kaynaklı yayın',recordType:'official_feed'});
     }
   }catch(error){console.warn('[institutional] '+source.name+' RSS failed:',String(error&&error.message||error).slice(0,100));}
+  institutionalSourceStatus[source.name]={pageOk,rssOk,checkedAt:new Date().toISOString()};
   const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
   return [...unique.values()];
 }
@@ -1284,7 +1287,7 @@ async function getInstitutionalResearch(){
   const activeCutoff=Date.now()-7*86400000;
   const reports=allReports.filter(x=>Date.parse(x.published)>=activeCutoff);
   const archiveReports=allReports.filter(x=>Date.parse(x.published)<activeCutoff);
-  const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,researchUrl:x.source.researchUrl,available:!x.error,error:x.error,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
+  const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,researchUrl:x.source.researchUrl,available:!!(institutionalSourceStatus[x.source.name]?.pageOk||institutionalSourceStatus[x.source.name]?.rssOk),error:institutionalSourceStatus[x.source.name]?.pageOk||institutionalSourceStatus[x.source.name]?.rssOk?null:'Kaynaklara erişilemedi',pageOk:!!institutionalSourceStatus[x.source.name]?.pageOk,rssOk:!!institutionalSourceStatus[x.source.name]?.rssOk,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
   const value={updatedAt:new Date().toISOString(),activeWindowDays:7,archiveWindowDays:30,
     coverage:{TR:coverageFor('TR'),US:coverageFor('US')},
     archiveCoverage:{TR:coverageFor('TR'),US:coverageFor('US')},
