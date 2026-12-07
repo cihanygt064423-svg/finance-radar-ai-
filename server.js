@@ -185,6 +185,11 @@ function applyDataCedarChecks(market) {
       x.independentPriceCheck=check||null;
     }
   }
+  // Doğrulama tamamlandığında DataCedar'da kapanış barı bulunmayan sembolleri takip evreninden çıkar.
+  if(dataCedarStatus.state==='completed') {
+    market.bistStockChecks=(market.bistStockChecks||[]).filter(x=>dataCedarChecks.get(x.symbol)?.verified===true);
+    market.usStockChecks=(market.usStockChecks||[]).filter(x=>dataCedarChecks.get(x.symbol)?.verified===true);
+  }
   market.bistStocks=(market.bistStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
   market.usStocks=(market.usStockChecks||[]).filter(x=>x&&x.ok).map(x=>({...x}));
   market.stocks=market.bistStocks;
