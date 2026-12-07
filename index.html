@@ -496,7 +496,7 @@ function renderInstitutionalResearch(){
   head.append(hr);const body=document.createElement('tbody');
   rows.forEach(x=>{
    const tr=document.createElement('tr');
-   const values=[x.institution,x.ticker,x.action,x.targetPrice!==null&&x.targetPrice!==undefined?x.targetPrice.toLocaleString('tr-TR')+' '+(x.targetCurrency||''):'Belirtilmemiş',new Date(x.published).toLocaleDateString('tr-TR'),x.horizon||'Belirtilmemiş'];
+   const values=[x.institution,x.ticker,x.action,typeof x.targetPrice==='number'&&Number.isFinite(x.targetPrice)?x.targetPrice.toLocaleString('tr-TR')+' '+(x.targetCurrency||''):'Belirtilmemiş',new Date(x.published).toLocaleDateString('tr-TR'),x.horizon||'Belirtilmemiş'];
    values.forEach((value,i)=>{const td=document.createElement('td');td.style.cssText='padding:11px 8px;border-bottom:1px solid var(--line);white-space:nowrap';if(i===2){td.style.fontWeight='850';td.style.color=x.action==='AL'?'var(--green)':'var(--red)';}td.textContent=value;tr.append(td);});
    const first=tr.firstElementChild;const link=document.createElement('a');link.href=x.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=x.institution;link.style.cssText='color:var(--text);font-weight:750;text-decoration:none';first.textContent='';first.append(link);
    body.append(tr);
