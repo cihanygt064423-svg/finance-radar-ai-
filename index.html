@@ -63,7 +63,7 @@ const fmt=(v,d=2)=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))?n
 const put=(id,s)=>{const e=document.getElementById(id);if(e)e.textContent=s;};
 let currentMarket=null,currentAi=null,currentFreeTechnical=null;
 function meta(x){return [x.source,x.time?'Son işlem: '+new Date(x.time).toLocaleDateString('tr-TR'):'Zaman damgası yok'].filter(Boolean).join(' · ');}
-function formatTickerTime(x,id){if(!x?.time)return 'Tarih bilgisi yok';const d=new Date(x.time);if(!Number.isFinite(d.getTime()))return 'Tarih bilgisi yok';return (id==='gramGold'||id==='gramSilver'?'Saat: ':'Tarih: ')+d.toLocaleString('tr-TR',{timeZone:'Europe/Istanbul',...(id==='gramGold'||id==='gramSilver'?{hour:'2-digit',minute:'2-digit'}:{})});}
+function formatTickerTime(x,id){if(!x?.time)return 'Tarih bilgisi yok';const d=new Date(x.time);if(!Number.isFinite(d.getTime()))return 'Tarih bilgisi yok';const date=d.toLocaleDateString('tr-TR',{timeZone:'Europe/Istanbul'});if(id==='gramGold'||id==='gramSilver')return 'Güncelleme: '+date+' '+d.toLocaleTimeString('tr-TR',{timeZone:'Europe/Istanbul',hour:'2-digit',minute:'2-digit'});return 'Kapanış: '+date;}
 function renderTicker(m){
  const items=[
   ['bist100','BIST 100',m.bist100,2],
