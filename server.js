@@ -1332,13 +1332,13 @@ async function getInstitutionalResearch(){
   }));
   const allReports=results.flatMap(x=>x.rows).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));
   const activeCutoff=Date.now()-7*86400000;
-  const reports=allReports.filter(x=>Date.parse(x.published)>=activeCutoff);
-  const archiveReports=allReports.filter(x=>Date.parse(x.published)<activeCutoff);
+  // Only current, explicit single-stock BUY/SELL calls belong in the compact radar.
+  // General research, FX/macro reports, HOLDs and closed historical trades are excluded.
+  const reports=allReports.filter(x=>Date.parse(x.published)>=activeCutoff&&x.ticker&&['AL','SAT'].includes(x.action)&&x.recordType!=='closed_historical');
   const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,researchUrl:x.source.researchUrl,available:!!(institutionalSourceStatus[x.source.name]?.pageOk||institutionalSourceStatus[x.source.name]?.rssOk),error:institutionalSourceStatus[x.source.name]?.pageOk||institutionalSourceStatus[x.source.name]?.rssOk?null:'Kaynaklara erişilemedi',pageOk:!!institutionalSourceStatus[x.source.name]?.pageOk,rssOk:!!institutionalSourceStatus[x.source.name]?.rssOk,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
-  const value={updatedAt:new Date().toISOString(),activeWindowDays:7,archiveWindowDays:30,
+  const value={updatedAt:new Date().toISOString(),activeWindowDays:7,
     coverage:{TR:coverageFor('TR'),US:coverageFor('US')},
-    archiveCoverage:{TR:coverageFor('TR'),US:coverageFor('US')},
-    reports,archiveReports,sourcePolicy:'Yalnızca kurumun kendi alan adında yayımlanan, son 30 güne ait içerikler. Son 7 gün aktif listede, 8–30 gün arşivde gösterilir. Başlıkta açıkça yazmayan AL/SAT görüşü, hedef fiyat veya vade üretilmez.'};
+    reports,sourcePolicy:'Yalnızca son 7 günde yayımlanmış, hisse kodu belirlenmiş ve kurum tarafından açıkça AL/SAT olarak belirtilmiş güncel tavsiyeler. Genel raporlar, TUT görüşleri ve kapanmış işlemler hariçtir.'};
   institutionalResearchCache={at:Date.now(),value};return value;
 }
 
