@@ -24,7 +24,7 @@ jobs:
           const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
           if (!scripts.length) throw new Error('No inline scripts found');
           scripts.forEach((match, index) => {
-            fs.writeFileSync(\`/tmp/finance-radar-inline-\${index}.js\`, match[1]);
+            fs.writeFileSync('/tmp/finance-radar-inline-' + index + '.js', match[1]);
           });
           NODE
       - name: Check inline browser JavaScript
