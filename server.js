@@ -1168,7 +1168,8 @@ function xmlText(value){
     .replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").trim();
 }
 function xmlTag(item,tag){
-  const match=item.match(new RegExp('<'+tag+'(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/'+tag+'>','i'));
+  const pattern='<'+tag+'(?:\\\\s[^>]*)?>([\\\\s\\\\S]*?)<\\\\/'+tag+'>';
+  const match=item.match(new RegExp(pattern,'i'));
   return match?xmlText(match[1]):'';
 }
 function domainMatches(value,domain){
@@ -1176,24 +1177,24 @@ function domainMatches(value,domain){
 }
 function classifyInstitutionalHeadline(title){
   const t=String(title||'').toLocaleLowerCase('en-US');
-  if(/\\b(sell|underperform|underweight|reduce|downgraded to sell)\\b|satış önerisi|endeks altı getiri/i.test(t))return 'SAT';
-  if(/\\b(buy|overweight|outperform|upgrade[d]? to buy)\\b|al tavsiyesi|endeks üstü getiri/i.test(t))return 'AL';
-  if(/\\b(hold|equal.weight|neutral|market.perform)\\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
+  if(/\b(sell|underperform|underweight|reduce|downgraded to sell)\b|satış önerisi|endeks altı getiri/i.test(t))return 'SAT';
+  if(/\b(buy|overweight|outperform|upgrade[d]? to buy)\b|al tavsiyesi|endeks üstü getiri/i.test(t))return 'AL';
+  if(/\b(hold|equal.weight|neutral|market.perform)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
   return 'BELİRTİLMEMİŞ';
 }
 function extractInstitutionalDetails(title,market){
-  const target=String(title||'').match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|tp)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
-  const horizon=String(title||'').match(/(\\d{1,2})\\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
-  const ticker=market==='US'?(String(title||'').match(/\\(([A-Z]{1,5})\\)/)||[])[1]||null:(String(title||'').match(/\\b([A-Z]{4,5})\\b/)||[])[1]||null;
+  const target=String(title||'').match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|tp)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
+  const horizon=String(title||'').match(/(\d{1,2})\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
+  const ticker=market==='US'?(String(title||'').match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(String(title||'').match(/\b([A-Z]{4,5})\b/)||[])[1]||null;
   return {targetPrice:target?Number(target[1].replace(/,/g,'')):null,targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
 async function fetchInstitutionResearch(source){
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:7d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   const xml=await fetchText(url);
-  const items=[...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
+  const items=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
   const now=Date.now(),cutoff=now-7*86400000,rows=[];
   for(const item of items){
-    const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\\b[^>]*url=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/source>/i);
+    const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\b[^>]*url=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source>/i);
     const sourceUrl=sourceTag?xmlText(sourceTag[1]):'';
     const publisher=sourceTag?xmlText(sourceTag[2]):'';
     const date=Date.parse(published);
