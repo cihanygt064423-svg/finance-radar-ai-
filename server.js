@@ -102,10 +102,11 @@ async function yahooStock(symbol) {
     const exchangeValid=isBistSymbol?/^(IST|ISTANBUL|BIST)$/i.test(exchangeName):/^(NMS|NYQ|NASDAQ|NYSE)/i.test(exchangeName);
     const currencyValid=providerCurrency===(isBistSymbol?'TRY':'USD');
     const identityValid=providerSymbol===String(symbol).toUpperCase()&&(!quoteType||quoteType==='EQUITY')&&exchangeValid&&currencyValid;
-    const securityTypeVerified=quoteType==='EQUITY';
+    const securityTypeVerified=quoteType==='EQUITY'||(!quoteType&&identityValid);
+    const securityTypeSource=quoteType==='EQUITY'?'Yahoo Finance quoteType=EQUITY':(!quoteType&&identityValid?'Önceden tanımlı hisse evreni + tam sembol/borsa/para birimi eşleşmesi':'Doğrulanamadı');
     const independentPriceVerified=false;
     const priceHistory=completedRows.slice(-750).map(x=>{const i=timestamps.indexOf(x.t),adj=Number(adjustedCloses[i]),factor=Number.isFinite(adj)&&x.c>0?adj/x.c:1;return {time:new Date(x.t*1000).toISOString(),open:Number((x.o*factor).toFixed(8)),price:Number((x.c*factor).toFixed(8)),volume:Number.isFinite(x.v)?x.v:null,adjusted:factor!==1};});
-    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,providerCurrency,quoteType,exchangeName,exchangeValid,currencyValid,identityValid,securityTypeVerified,independentPriceVerified,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
+    return {symbol,price:last,change1d:prev?(last/prev-1)*100:null,change5d:cs.length>5?(last/cs.at(-6)-1)*100:null,source:'Yahoo Finance · tamamlanmış son günlük mum kapanışı (canlı fiyat değildir)',providerSymbol,providerName,providerCurrency,quoteType,exchangeName,exchangeValid,currencyValid,identityValid,securityTypeVerified,securityTypeSource,independentPriceVerified,rsi14:Number(rsi.toFixed(1)),rsiMethod:'Wilder RSI(14)',sma20:Number(sma(20).toFixed(4)),sma50:cs.length>=50?Number(sma(50).toFixed(4)):null,atr14:Number(atr.toFixed(4)),atrMethod:'Wilder ATR(14)',volumeRatio:volAvg?Number((vol/volAvg).toFixed(2)):null,high20:Number(Math.max(...completedRows.slice(-20).map(x=>x.h)).toFixed(4)),low20:Number(Math.min(...completedRows.slice(-20).map(x=>x.l)).toFixed(4)),currency,time:new Date(lastBarTimestamp*1000).toISOString(),priceHistory};
   },300000);
 }
 async function safeYahooStock(symbol) {try{return {ok:true,...await yahooStock(symbol)};}catch(e){return {ok:false,symbol,error:'Hisse verisi şu an alınamadı'};}}
@@ -201,7 +202,8 @@ async function runDataCedarVerification(records) {
     dataCedarStatus={...dataCedarStatus,configured:false,state:'missing_key',lastError:'DATACEDAR_API_KEY ortam değişkeni bulunamadı'};
     return;
   }
-  if(dataCedarRunning||Date.now()-dataCedarLastRun<6*60*60*1000) return;
+  if(dataCedarRunning) return dataCedarPromise;
+  if(Date.now()-dataCedarLastRun<6*60*60*1000) return;
   dataCedarRunning=true;dataCedarLastRun=Date.now();
   const unique=new Map();
   for(const x of records) if(x&&x.ok&&Number.isFinite(x.price)) {
@@ -594,7 +596,7 @@ function buildDataQuality(market,macro={}) {
     indexCoverage:{available:availableIndexes,total:indexKeys.length},indexes,staleStocks:stockChecks.filter(x=>!x.fresh).slice(0,20),
     historyIntegrity:{verified:historyGood,total:stockChecks.length},volumeCoverage:{usable:volumeGood,total:stockChecks.length},components:ratios,
     indicatorCoveragePercent:stockChecks.length?Math.round(indicatorStocks/stockChecks.length*100):0,externalCrossCheck,
-    methodology:'Ağırlıklar: tam menkul kıymet kimliği (%25), bağımsız fiyat doğruluğu (%30), güncellik (%20), geçmiş OHLC bütünlüğü (%15), hacim (%10). Tam kimlik için sembol/borsa/para birimi eşleşmesine ek olarak quoteType=EQUITY gerekir. Bağımsız ikinci kaynak yoksa fiyat doğruluğu sıfır kabul edilir. Geçmiş fiyat serisi Yahoo adjclose oranıyla düzeltilmiştir; hacim kurumsal aksiyon düzeltmesi bağımsız doğrulanmamıştır.'};
+    methodology:'Ağırlıklar: tam menkul kıymet kimliği (%25), bağımsız fiyat doğruluğu (%30), güncellik (%20), geçmiş OHLC bütünlüğü (%15), hacim (%10). Tam kimlik için sembol/borsa/para birimi eşleşmesi ve hisse türü gerekir; Yahoo quoteType=EQUITY varsa kullanılır, alan bildirilmezse yalnızca önceden tanımlı hisse evrenindeki sembolün tam sembol/borsa/para birimi eşleşmesi kabul edilir. Bağımsız ikinci kaynak yoksa fiyat doğruluğu sıfır kabul edilir. Geçmiş fiyat serisi Yahoo adjclose oranıyla düzeltilmiştir; hacim kurumsal aksiyon düzeltmesi bağımsız doğrulanmamıştır.'};
 }
 function matchRecommendationData(rec,market) {
   const code=String(rec&&rec.asset||'').toUpperCase().replace(/[^A-Z0-9.-]/g,'');
@@ -636,7 +638,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     symbol:x.symbol,name:x.name,close:x.price,change1d:x.change1d,change5d:x.change5d,
     rsi14:x.rsi14,sma20:x.sma20,sma50:x.sma50,volumeRatio:x.volumeRatio,
     atr14:x.atr14,time:x.time,identityValid:x.identityValid,
-    securityTypeVerified:x.securityTypeVerified,quoteType:x.quoteType||null,
+    securityTypeVerified:x.securityTypeVerified,securityTypeSource:x.securityTypeSource||null,quoteType:x.quoteType||null,
     independentPriceVerified:x.independentPriceVerified===true,
     independentClose:x.independentPriceCheck&&x.independentPriceCheck.externalClose,
     independentDate:x.independentPriceCheck&&x.independentPriceCheck.externalDate,
@@ -654,7 +656,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     'Yalnızca aşağıdaki JSON verisini kullan. Webden bilgi uydurma; veri içinde olmayan fiyat, haber, bilanço, hedef fiyat veya olay ekleme.',
     'Türkçe, kısa ama analitik bir günlük değerlendirme yaz. Şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
     'Endeks yönü, hisselerin RSI/momentum/hacim ve SMA konumları arasındaki uyumu veya çelişkiyi yorumla.',
-    'Yalnızca JSON içinde independentPriceVerified=true, identityValid=true ve securityTypeVerified=true olan hisseleri yorumla. Bu şartları sağlayan hisse yoksa açıkça hisse bazlı teknik doğrulama yapılamadığını yaz; başka hisse ekleme.',
+    'Yalnızca JSON içinde independentPriceVerified=true, identityValid=true ve securityTypeVerified=true olan hisseleri yorumla. securityTypeSource alanı, tür doğrulamasının Yahoo quoteType veya önceden tanımlı hisse evreni eşleşmesiyle yapıldığını belirtir. Bu şartları sağlayan hisse yoksa açıkça hisse bazlı teknik doğrulama yapılamadığını yaz; başka hisse ekleme.',
     'Her hisse için yalnızca verilen sayısal göstergeleri kullan. Dış haberlerden veya ezberinden fiyat, RSI, SMA, yüzde değişim, şirket olayı ve tedbir bilgisi ekleme. Haber başlığı JSON içinde yoksa o haberden söz etme.',
     'Fiyat kapanışının bağımsız kaynağı, tarihi ve farkı JSON içinde verilmiştir; doğrulama işaretini kesinlikle değiştirme.',
     'Kesin AL/SAT emri, garanti, başarı olasılığı veya uydurma hedef/stop fiyatı verme. Teknik görünümü senaryo ve risk olarak anlat.',
@@ -821,8 +823,12 @@ async function allData() {
   const analysis=buildMarketAssessment(market,{});
   applyDataCedarChecks(market);
   const verificationUniverse=[...bistResults,...usResults];
-  if(process.env.DATACEDAR_API_KEY&&!dataCedarRunning&&Date.now()-dataCedarLastRun>=6*60*60*1000) {
-    dataCedarPromise=runDataCedarVerification(verificationUniverse).catch(err=>console.warn('[datacedar] worker error:',String(err&&err.message||err).slice(0,120))).finally(()=>{dataCedarPromise=null;});
+  if(process.env.DATACEDAR_API_KEY) {
+    if(dataCedarRunning&&dataCedarPromise) {
+      // Devam eden doğrulama işini AI kapısına da beklet.
+    } else if(Date.now()-dataCedarLastRun>=6*60*60*1000) {
+      dataCedarPromise=runDataCedarVerification(verificationUniverse).catch(err=>console.warn('[datacedar] worker error:',String(err&&err.message||err).slice(0,120))).finally(()=>{dataCedarPromise=null;});
+    }
   }
   const pendingNews=news.map(n=>({...n,translatedTitle:n.title,translatedSummary:n.summary||'',translationStatus:'pending'}));
   mapLimit(news,3,translateNewsItem).then(async translatedNews=>{
