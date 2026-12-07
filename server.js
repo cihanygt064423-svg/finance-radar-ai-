@@ -665,15 +665,15 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const models=['gemini-4-hydrogen','gemini-3.6-flash','gemini-3.5-flash-lite'];
+    const models=['gemini-3.5-flash-lite'];
     let lastError='Gemini API yanıt vermedi.';
     for(const model of models) {
       console.log('[ai] Gemini request attempt; model='+model);
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1200}}),
-        signal:AbortSignal.timeout(35000)
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1600}}),
+        signal:AbortSignal.timeout(55000)
       });
       const body=await response.json().catch(()=>({}));
       if(!response.ok) {
@@ -716,7 +716,7 @@ let dailyAiRunDate = '';
 let dailyAiAttemptDate = '';
 let dailyAiRunning = false;
 let dailyAiLastAttemptAt = 0;
-const DAILY_AI_RETRY_MS = 0;
+const DAILY_AI_RETRY_MS = 10 * 60 * 1000;
 function istanbulDateParts(date=new Date()) {
   const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Istanbul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(date);
   return Object.fromEntries(parts.map(p=>[p.type,p.value]));
@@ -724,7 +724,7 @@ function istanbulDateParts(date=new Date()) {
 async function maybeRunDailyAi(market,macro,news,analysis) {
   const now=istanbulDateParts();
   const today=now.year+'-'+now.month+'-'+now.day;
-  if(Number(now.hour)<12 || dailyAiAttemptDate===today || dailyAiRunning) return;
+  if(Number(now.hour)<12 || dailyAiRunDate===today || dailyAiRunning || (dailyAiAttemptDate===today && Date.now()-dailyAiLastAttemptAt<DAILY_AI_RETRY_MS)) return;
   dailyAiRunning=true;
   dailyAiAttemptDate=today;
   dailyAiLastAttemptAt=Date.now();
