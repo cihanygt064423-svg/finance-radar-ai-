@@ -201,6 +201,7 @@ async function runDataCedarVerification(records) {
   }
   const queue=[...unique.values()];
   dataCedarStatus={configured:true,state:'running',provider:'DataCedar',startedAt:new Date().toISOString(),completedAt:null,checked:0,verified:0,mismatched:0,unavailable:0,total:queue.length,lastError:''};
+  console.log('[datacedar] verification started',queue.length,'symbols in batches of 3');
   try {
     for(let i=0;i<queue.length;i+=3) {
       if(i>0) await wait(1100);
@@ -208,7 +209,9 @@ async function runDataCedarVerification(records) {
       try {
         const payload=await dataCedarBatch(batch.map(x=>x.sid));
         for(const x of batch) {
-          const check=assessDataCedarMatch(x,payload[x.sid],x.sid);
+          // API input is case-insensitive, but response map keys use canonical ticker case (e.g. nasdaq:AAPL).
+          const matchedKey=Object.keys(payload).find(key=>String(key).toLowerCase()===x.sid.toLowerCase());
+          const check=assessDataCedarMatch(x,matchedKey?payload[matchedKey]:null,x.sid);
           dataCedarChecks.set(x.symbol,check);
           dataCedarStatus.checked++;
           if(check.verified)dataCedarStatus.verified++;
