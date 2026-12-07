@@ -1190,27 +1190,27 @@ function classifyInstitutionalHeadline(title){
 }
 function extractInstitutionalDetails(title,market,context=''){
   const text=String(title||'')+' '+String(context||'');
-  const target=text.match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|kar al|take profit|tp)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
-  const stop=text.match(/(?:stop loss|zarar durdur|stop)\\s*[:：-]?\\s*(?:\\$|₺|TRY\\s*)?([0-9][0-9,.]*)/i);
-  const horizon=text.match(/(\\d{1,2})\\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
-  const ticker=market==='US'?(text.match(/\\(([A-Z]{1,5})\\)/)||[])[1]||null:(text.match(/\\b([A-Z]{4,5})\\b/)||[])[1]||null;
+  const target=text.match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|kar al|take profit|tp)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
+  const stop=text.match(/(?:stop loss|zarar durdur|stop)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
+  const horizon=text.match(/(\d{1,2})\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
+  const ticker=market==='US'?(text.match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(text.match(/\b([A-Z]{4,5})\b/)||[])[1]||null;
   const number=x=>x?Number(x[1].replace(/,/g,'')):null;
   return {targetPrice:number(target),stopPrice:number(stop),targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
 function parseInstitutionDate(text){
   const s=String(text||'');
-  let m=s.match(/\\b(\\d{1,2})[./-](\\d{1,2})[./-](20\\d{2})\\b/);
+  let m=s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b/);
   if(m){const d=new Date(Date.UTC(Number(m[3]),Number(m[2])-1,Number(m[1])));return Number.isFinite(d.getTime())?d:null;}
-  m=s.match(/\\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\s+(\\d{1,2}),?\\s+(20\\d{2})/i);
+  m=s.match(/\b(Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(\d{1,2}),?\s+(20\d{2})/i);
   if(m){const d=new Date(m[0]);return Number.isFinite(d.getTime())?d:null;}
   return null;
 }
 function parseInstitutionHtml(source,html){
   const rows=[],now=Date.now(),cutoff=now-30*86400000;
-  const anchorRe=/<a\\b([^>]*href\\s*=\\s*["'][^"']+["'][^>]*)>([\\s\\S]*?)<\\/a>/gi;
+  const anchorRe=/<a\b([^>]*href\s*=\s*["'][^"']+["'][^>]*)>([\s\S]*?)<\/a>/gi;
   let m;
   while((m=anchorRe.exec(html))){
-    const attrs=m[1],hrefMatch=attrs.match(/href\\s*=\\s*["']([^"']+)["']/i);
+    const attrs=m[1],hrefMatch=attrs.match(/href\s*=\s*["']([^"']+)["']/i);
     if(!hrefMatch)continue;
     let url;try{url=new URL(hrefMatch[1],source.researchUrl).href;}catch(_){continue;}
     if(!domainMatches(url,source.domain))continue;
@@ -1223,23 +1223,23 @@ function parseInstitutionHtml(source,html){
     rows.push({id:crypto.createHash('sha1').update(source.name+'|'+url+'|'+date.toISOString()).digest('hex').slice(0,16),
       market:source.market,institution:source.name,title,url,published:date.toISOString(),
       action:classifyInstitutionalHeadline(combined),...detail,sourceDomain:source.domain,publisher:source.name,
-      contentType:/\\.pdf(?:$|\\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
+      contentType:/\.pdf(?:$|\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
   }
   // Ak Yatırım publishes a public, structured closed-trade performance table.
   // Keep these explicitly marked as closed historical recommendations, never as active calls.
   if(source.name==='Ak Yatırım'){
-    const trs=[...html.matchAll(/<tr\\b[^>]*>([\\s\\S]*?)<\\/tr>/gi)];
+    const trs=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
     for(const tr of trs){
-      const cells=[...tr[1].matchAll(/<t[dh]\\b[^>]*>([\\s\\S]*?)<\\/t[dh]>/gi)].map(x=>decodeInstitutionHtml(x[1]));
-      if(cells.length<8||!/^\\d{1,2}\\.\\d{1,2}\\.20\\d{2}$/.test(cells[0])||!/^([A-Z]{4,8}|F_[A-Z0-9]+)$/.test(cells[1]))continue;
+      const cells=[...tr[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decodeInstitutionHtml(x[1]));
+      if(cells.length<8||!/^\d{1,2}\.\d{1,2}\.20\d{2}$/.test(cells[0])||!/^([A-Z]{4,8}|F_[A-Z0-9]+)$/.test(cells[1]))continue;
       const opened=parseInstitutionDate(cells[0]);if(!opened||opened.getTime()<cutoff||opened.getTime()>now+86400000)continue;
       const closed=parseInstitutionDate(cells[6]);
       rows.push({id:crypto.createHash('sha1').update('ak-closed|'+cells.join('|')).digest('hex').slice(0,16),
         market:'TR',institution:source.name,title:cells[1]+' · '+cells[2]+' · kapanmış kısa vadeli öneri',
         url:source.researchUrl,published:opened.toISOString(),action:cells[2]==='AL'||cells[2]==='SAT'?cells[2]:'BELİRTİLMEMİŞ',
-        ticker:cells[1],entryPrice:Number(cells[3].replace(/\\./g,'').replace(',','.')),
-        targetPrice:Number(cells[4].replace(/\\./g,'').replace(',','.')),
-        stopPrice:Number(cells[5].replace(/\\./g,'').replace(',','.')),
+        ticker:cells[1],entryPrice:Number(cells[3].replace(/\./g,'').replace(',','.')),
+        targetPrice:Number(cells[4].replace(/\./g,'').replace(',','.')),
+        stopPrice:Number(cells[5].replace(/\./g,'').replace(',','.')),
         targetCurrency:'TRY',closedAt:closed?closed.toISOString():null,recordType:'closed_historical',
         contentType:'Kapanmış öneri · performans kaydı',publisher:source.name});
     }
@@ -1255,10 +1255,10 @@ async function fetchInstitutionResearch(source){
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   try{
     const xml=await fetchText(url);
-    const items=[...xml.matchAll(/<item>([\\s\\S]*?)<\\/item>/gi)].map(x=>x[1]);
+    const items=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
     const now=Date.now(),cutoff=now-30*86400000;
     for(const item of items){
-      const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\\b[^>]*url=["']([^"']+)["'][^>]*>([\\s\\S]*?)<\\/source>/i);
+      const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\b[^>]*url=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source>/i);
       const sourceUrl=sourceTag?xmlText(sourceTag[1]):'',publisher=sourceTag?xmlText(sourceTag[2]):'';
       const date=Date.parse(published);
       if(!title||!Number.isFinite(date)||date<cutoff||date>now+3600000)continue;
