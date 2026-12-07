@@ -236,7 +236,7 @@ function runHistoricalBacktest(m){
  for(const stock of all){
   const bars=stock.priceHistory.filter(b=>b&&Number.isFinite(Number(b.price))&&Number(b.price)>0&&Number.isFinite(Number(b.open))&&Number(b.open)>0&&b.time).sort((a,b)=>String(a.time).localeCompare(String(b.time)));
   const n=bars.length;if(n<120)continue;
-  const close=bars.map(b=>Number(b.price)),open=bars.map(b=>Number(b.open)),volume=bars.map(b=>Number.isFinite(Number(b.volume))?Number(b.volume):0);
+  const close=bars.map(b=>Number(b.price)),open=bars.map(b=>Number(b.open)),volume=bars.map(b=>b.volume!==null&&b.volume!==undefined&&Number.isFinite(Number(b.volume))?Number(b.volume):null);
   const rsi=Array(n).fill(null);let ag=0,al=0;
   for(let i=1;i<n;i++){const d=close[i]-close[i-1],g=Math.max(d,0),l=Math.max(-d,0);if(i===14){let gs=0,ls=0;for(let j=1;j<=14;j++){const z=close[j]-close[j-1];gs+=Math.max(z,0);ls+=Math.max(-z,0);}ag=gs/14;al=ls/14;}else if(i>14){ag=(ag*13+g)/14;al=(al*13+l)/14;}if(i>=14)rsi[i]=ag===0&&al===0?50:al===0?100:100-100/(1+ag/al);}
   const sma=(i,len)=>{let sum=0;for(let j=i-len+1;j<=i;j++)sum+=close[j];return sum/len;};
@@ -244,7 +244,7 @@ function runHistoricalBacktest(m){
   const signals=[],nextBaseline={1:testStart,5:testStart,20:testStart,60:testStart};
   for(let i=50;i<n-1;i++){
    const s20=sma(i,20),s50=sma(i,50),m5=(close[i]/close[i-5]-1)*100,m20=(close[i]/close[i-20]-1)*100;
-   const prior=volume.slice(i-20,i),avg=prior.reduce((a,b)=>a+b,0)/20,vr=avg>0?volume[i]/avg:0;
+   const prior=volume.slice(i-20,i).filter(Number.isFinite),avg=prior.length?prior.reduce((a,b)=>a+b,0)/prior.length:0,vr=Number.isFinite(volume[i])&&avg>0?volume[i]/avg:0;
    const bull=[close[i]>s20,close[i]>s50,rsi[i]>=52&&rsi[i]<=68,m5>0,vr>=1].filter(Boolean).length;
    const bear=[close[i]<s20,close[i]<s50,rsi[i]<45,m5<0,vr>=1].filter(Boolean).length;
    const context={c:close[i],s20,s50,rsi:rsi[i],m5,m20,vr,bull};
