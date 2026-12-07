@@ -699,7 +699,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       console.log('[ai] Gemini request attempt; model='+model);
       let response;
       try {
-      const useInteractions=/^(gemini-flash(-lite)?-latest|gemini-3\\.5-flash-lite)$/.test(model);
+      const useInteractions=/^(gemini-flash(-lite)?-latest|gemini-3\.5-flash-lite)$/.test(model);
       const requestUrl=useInteractions
         ? 'https://generativelanguage.googleapis.com/v1beta/interactions'
         : 'https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent';
