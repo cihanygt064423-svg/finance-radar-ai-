@@ -295,7 +295,7 @@ function runHistoricalBacktest(m){
   const chosen=candidates[0],test=chosen?labTrades.filter(x=>x.market===market&&x.horizon===h&&x.period==='test'&&x.strategy===chosen.strategy.id):[];
   const avg=rows=>rows.length?rows.reduce((a,b)=>a+b.ret,0)/rows.length:null;
   const byStock=new Map();test.forEach(x=>{if(!byStock.has(x.symbol))byStock.set(x.symbol,[]);byStock.get(x.symbol).push(x.ret);});
-  const stockMeans=[...byStock.entries()].map(([symbol,vals])=>({symbol,avg:avg(vals),gain:vals.reduce((sum,v)=>sum+Math.max(0,v),0),count:vals.length}));
+  const stockMeans=[...byStock.entries()].map(([symbol,vals])=>({symbol,avg:vals.length?vals.reduce((sum,v)=>sum+v,0)/vals.length:null,gain:vals.reduce((sum,v)=>sum+Math.max(0,v),0),count:vals.length}));
   const strategyAvg=avg(test);
   const groupedAvg=test.length?stockMeans.reduce((sum,x)=>sum+x.avg*x.count,0)/test.length:null;
   const integrityOk=strategyAvg!==null&&groupedAvg!==null&&Math.abs(strategyAvg-groupedAvg)<1e-8;
