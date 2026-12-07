@@ -629,7 +629,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     console.warn('[ai] Gemini key missing: GEMINI_API_KEY is not configured');
     return {...ruleBased,status:'fallback',lastAttemptError:'GEMINI_API_KEY Render ortam değişkeninde tanımlı değil.'};
   }
-  console.log('[ai] Gemini request started; model=gemini-4-hydrogen; keyConfigured=true');
+  console.log('[ai] Gemini request started; model discovery enabled; keyConfigured=true');
   if(dataCedarStatus.state!=='completed') {
     console.warn('[ai] blocked: independent price verification is not complete; state='+dataCedarStatus.state);
     return {...ruleBased,status:'fallback',headline:'AI raporu beklemede · bağımsız fiyat doğrulaması tamamlanmadı',freeAnalysis:ruleBased,recommendations:ruleBased.recommendations||[],text:(ruleBased.text||'Ücretsiz teknik tarama raporu hazırlanamadı.')+'\\n\\nGemini analizi üretilmedi. Bağımsız kapanış kontrolü tamamlanana kadar AI değerlendirmesi beklemede.'};
@@ -667,8 +667,8 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash','gemini-2.0-flash'];
-    let models=preferredModels;
+    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash'];
+    let models=[...preferredModels];
     // Ask Gemini which models this API key can currently use; retain a known fallback list if discovery is unavailable.
     try {
       const catalogResponse=await fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=100',{
@@ -680,9 +680,14 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         const supported=new Set((catalog.models||[])
           .filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent'))
           .map(x=>String(x.name||'').replace('models/','')));
-        const discovered=preferredModels.filter(x=>supported.has(x));
-        if(discovered.length) models=discovered;
-        console.log('[ai] Gemini model discovery; supported preferred models='+models.join(','));
+        const discovered=[...(catalog.models||[])]
+          .filter(x=>(x.supportedGenerationMethods||[]).includes('generateContent'))
+          .map(x=>String(x.name||'').replace('models/',''))
+          .filter(x=>/^gemini-.*flash/i.test(x) && !/embedding|audio|tts|image|robotics/i.test(x));
+        const preferred=preferredModels.filter(x=>supported.has(x));
+        models=[...new Set([...preferred,...discovered.filter(x=>!preferred.includes(x))])];
+        if(!models.length) models=[...preferredModels];
+        console.log('[ai] Gemini model discovery; usable flash models='+models.slice(0,8).join(','));
       } else {
         console.warn('[ai] Gemini model discovery unavailable; HTTP '+catalogResponse.status+'; using fallback list');
       }
