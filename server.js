@@ -222,9 +222,31 @@ async function runDataCedarVerification(records) {
         const message=String(error&&error.message||error).slice(0,100);
         dataCedarStatus.lastError=message;
         console.warn('[datacedar] batch failed',batch.map(x=>x.sid).join(','),message);
-        for(const x of batch) {
-          dataCedarChecks.set(x.symbol,{verified:false,status:'unavailable',sid:x.sid,reason:message});
-          dataCedarStatus.checked++;dataCedarStatus.unavailable++;
+        if(message==='SYMBOL_NOT_FOUND'&&batch.length>1) {
+          // Tek bir geçersiz ticker tüm 3'lü paketi düşürmesin; sorunlu sembolü izole et.
+          for(let j=0;j<batch.length;j++) {
+            if(j>0) await wait(1100);
+            const x=batch[j];
+            try {
+              const single=await dataCedarBatch([x.sid]);
+              const key=Object.keys(single).find(k=>String(k).toLowerCase()===x.sid.toLowerCase());
+              const check=assessDataCedarMatch(x,key?single[key]:null,x.sid);
+              dataCedarChecks.set(x.symbol,check);dataCedarStatus.checked++;
+              if(check.verified)dataCedarStatus.verified++;
+              else if(check.status==='mismatch')dataCedarStatus.mismatched++;
+              else dataCedarStatus.unavailable++;
+            } catch(singleError) {
+              const singleMessage=String(singleError&&singleError.message||singleError).slice(0,100);
+              dataCedarChecks.set(x.symbol,{verified:false,status:'unavailable',sid:x.sid,reason:singleMessage});
+              dataCedarStatus.checked++;dataCedarStatus.unavailable++;dataCedarStatus.lastError=singleMessage;
+              console.warn('[datacedar] isolated symbol failed',x.sid,singleMessage);
+            }
+          }
+        } else {
+          for(const x of batch) {
+            dataCedarChecks.set(x.symbol,{verified:false,status:'unavailable',sid:x.sid,reason:message});
+            dataCedarStatus.checked++;dataCedarStatus.unavailable++;
+          }
         }
         // Kimlik/yetki/plan hatalarında kalan istekleri boşa harcama.
         if(/AUTH_|HISTORY_LIMIT|BATCH_TOO_LARGE|RATE_LIMIT_SUSTAINED/.test(message)) break;
@@ -245,6 +267,9 @@ async function runDataCedarVerification(records) {
       dashboardData.aiAnalysis=latestAiAnalysis;
       cache.set('dashboard',{value:dashboardData,at:dashboardAt});
     }
+    const reasonCounts={};for(const check of dataCedarChecks.values())if(!check.verified){const reason=check.reason||check.status;reasonCounts[reason]=(reasonCounts[reason]||0)+1;}
+    const mismatchSamples=[...dataCedarChecks.values()].filter(x=>x.status==='mismatch').slice(0,15).map(x=>({sid:x.sid,yahooDate:x.yahooDate,externalDate:x.externalDate,dateMatch:x.dateMatch,currencyMatch:x.currencyMatch,yahooClose:x.yahooClose,externalClose:x.externalClose,diffPct:x.diffPct,reason:x.reason}));
+    console.log('[datacedar] mismatch diagnostics',JSON.stringify({reasonCounts,mismatchSamples}));
     console.log('[datacedar] verification complete '+dataCedarStatus.verified+'/'+dataCedarStatus.total+' verified; mismatched '+dataCedarStatus.mismatched+'; unavailable '+dataCedarStatus.unavailable+'; lastError '+(dataCedarStatus.lastError||'none'));
   } catch(error) {
     dataCedarStatus={...dataCedarStatus,state:'failed',lastError:String(error&&error.message||error).slice(0,140)};
