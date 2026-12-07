@@ -1218,7 +1218,7 @@ async function getInstitutionalResearch(){
   const activeCutoff=Date.now()-7*86400000;
   const reports=allReports.filter(x=>Date.parse(x.published)>=activeCutoff);
   const archiveReports=allReports.filter(x=>Date.parse(x.published)<activeCutoff);
-  const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,available:!x.error,error:x.error,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
+  const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,researchUrl:x.source.researchUrl,available:!x.error,error:x.error,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
   const value={updatedAt:new Date().toISOString(),activeWindowDays:7,archiveWindowDays:30,
     coverage:{TR:coverageFor('TR'),US:coverageFor('US')},
     archiveCoverage:{TR:coverageFor('TR'),US:coverageFor('US')},
