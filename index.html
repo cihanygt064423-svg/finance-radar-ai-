@@ -98,7 +98,12 @@ function renderDataQuality(q){
  const el=document.getElementById('data-quality');if(!el)return;
  if(!q){el.textContent='Veri kalitesi bilgisi alınamadı.';return;}
  const c=q.stockCoverage||{},i=q.indexCoverage||{};
- const id=q.identityCoverage||{},hc=q.historyIntegrity||{},vc=q.volumeCoverage||{};const unresolved=(id.unverified||[]).map(x=>x.symbol).join(', ');el.textContent='VERİ GÜVENİ: '+(q.status||'belirsiz')+' · Temkinli puan: '+(Number.isFinite(q.score)?q.score+'/100':'hesaplanamadı')+' · Fiyat verisi: '+(c.available||0)+'/'+(c.total||0)+' · Son 120 saatte: '+(c.fresh||0)+' · OHLC geçmişi yeterli: '+(hc.verified||0)+'/'+(hc.total||0)+' · Hacim kullanılabilir: '+(vc.usable||0)+'/'+(vc.total||0)+' · Sembol/borsa/para birimi: '+(id.marketMatched||0)+'/'+(id.total||c.total||0)+' · Tam menkul kıymet türü: '+(id.verified||0)+'/'+(id.total||c.total||0)+' · quoteType bildirilen: '+(id.quoteTypeReported||0)+'/'+(id.total||c.total||0)+' · Endeks: '+(i.available||0)+'/'+(i.total||0)+'. '+(q.externalCrossCheck?.note||'Bağımsız fiyat doğrulaması yapılmadı.')+' '+(unresolved?'Tam kimliği eksik: '+unresolved+'. ':'')+'Puan, bağımsız fiyat doğrulaması olmadığı için 69 ile sınırlandırılır.';
+ const id=q.identityCoverage||{},hc=q.historyIntegrity||{},vc=q.volumeCoverage||{};
+ const unresolved=(id.unverified||[]).map(x=>x.symbol).join(', ');
+ const total=id.total||c.total||0;
+ const capNote=q.scoreCapReason?(' '+q.scoreCapReason):'';
+ const quoteNote=(id.quoteTypeReported||0)<total?' quoteType alanı bildirilmeyen sembollerde tür kontrolü, önceden tanımlı hisse evreni ile tam sembol/borsa/para birimi eşleşmesine dayanır.':'';
+ el.textContent='VERİ GÜVENİ: '+(q.status||'belirsiz')+' · Temkinli puan: '+(Number.isFinite(q.score)?q.score+'/100':'hesaplanamadı')+' · Fiyat verisi: '+(c.available||0)+'/'+(c.total||0)+' · Son 120 saatte: '+(c.fresh||0)+' · OHLC geçmişi yeterli: '+(hc.verified||0)+'/'+(hc.total||0)+' · Hacim kullanılabilir: '+(vc.usable||0)+'/'+(vc.total||0)+' · Sembol/borsa/para birimi: '+(id.marketMatched||0)+'/'+total+' · Kıymet türü kontrolü: '+(id.verified||0)+'/'+total+' · quoteType bildirilen: '+(id.quoteTypeReported||0)+'/'+total+' · Endeks: '+(i.available||0)+'/'+(i.total||0)+'. '+(q.externalCrossCheck?.note||'Bağımsız fiyat doğrulaması yapılmadı.')+quoteNote+' '+(unresolved?'Kimlik kontrolü eksik: '+unresolved+'. ':'')+capNote;
 }
 const AI_STORAGE_KEY='finance-radar-last-successful-ai-v1';
 function readSavedAi(){try{const value=JSON.parse(localStorage.getItem(AI_STORAGE_KEY)||'null');return value&&value.status==='ok'&&value.recommendations?value:null;}catch(_){return null;}}
