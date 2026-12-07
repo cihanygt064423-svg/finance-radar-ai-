@@ -880,6 +880,29 @@ function telegramReport(kind='all') {
   lines.push('', 'Not: Veriler tamamlanmış günlük kapanışlardır; emir veya kişisel yatırım tavsiyesi değildir.');
   return lines.join('\n');
 }
+let telegramQuickLoading = null;
+async function getTelegramQuickDashboard() {
+  if(dashboardData&&dashboardData.market)return dashboardData;
+  if(telegramQuickLoading)return telegramQuickLoading;
+  telegramQuickLoading=(async()=>{
+    const indices=[['bist100','XU100.IS'],['sp500','^GSPC'],['nasdaq','^IXIC']];
+    const watch=[['AKBNK','Akbank'],['ASELS','Aselsan'],['BIMAS','BİM Mağazalar'],['EREGL','Ereğli Demir Çelik'],['FROTO','Ford Otosan'],['GARAN','Garanti BBVA'],['ISCTR','İş Bankası C'],['KCHOL','Koç Holding'],['MGROS','Migros'],['THYAO','Türk Hava Yolları'],['TUPRS','Tüpraş'],['YKBNK','Yapı Kredi']];
+    const [indexRows,stocks]=await Promise.all([
+      Promise.all(indices.map(async([key,symbol])=>[key,await safeYahoo(symbol)])),
+      mapLimit(watch,6,async([symbol,name])=>({...await safeYahooStock(symbol+'.IS'),name,recommendationEligible:true,marketStatus:'normal'}))
+    ]);
+    const market={};
+    for(const [key,value] of indexRows)market[key]=value;
+    market.bistStockChecks=stocks;
+    market.bistStocks=stocks.filter(x=>x&&x.ok);
+    market.stocks=market.bistStocks;
+    const snapshot={updatedAt:new Date().toISOString(),market,news:[],analysis:buildMarketAssessment(market,{}),aiAnalysis:{status:'quick_snapshot',headline:'Hızlı Telegram özeti · sınırlı hisse evreni'},quickTelegramSnapshot:true};
+    if(!dashboardData){dashboardData=snapshot;dashboardAt=Date.now();}
+    console.log('[telegram] quick snapshot ready; BIST stocks '+market.bistStocks.length+'/'+watch.length);
+    return dashboardData;
+  })().finally(()=>{telegramQuickLoading=null;});
+  return telegramQuickLoading;
+}
 async function handleTelegramUpdate(update) {
   const msg=update&&update.message, chat=msg&&msg.chat&&msg.chat.id;
   if(!chat||!msg.text)return;
@@ -892,8 +915,17 @@ async function handleTelegramUpdate(update) {
   }
   if(!telegramChatId||String(chat)!==telegramChatId){await telegramSend(chat,'Bot henüz kişisel Chat ID ile yapılandırılmadı. /start komutuyla Chat ID bilgisini al.');return;}
   if(command==='/rapor'||command==='/bist'||command==='/piyasalar'){
-    if(!dashboardData){refreshDashboard();await telegramSend(chat,'Piyasa verileri hazırlanıyor. Birkaç dakika sonra /rapor komutunu tekrar gönder.');return;}
-    await telegramSend(chat,telegramReport(command==='/bist'?'bist':command==='/piyasalar'?'markets':'all')||'Rapor henüz hazır değil.');return;
+    if(!dashboardData){refreshDashboard();}
+    try{
+      const data=dashboardData&&dashboardData.market?dashboardData:await getTelegramQuickDashboard();
+      const report=telegramReport(command==='/bist'?'bist':command==='/piyasalar'?'markets':'all');
+      const note=data.quickTelegramSnapshot?'\\n\\nHIZLI AÇILIŞ: 12 BIST hissesi tarandı. Tam 200 hisselik tarama arka planda sürüyor; bu kısa liste bağımsız DataCedar doğrulaması tamamlanmış liste değildir.':'';
+      await telegramSend(chat,(report||'Rapor henüz hazır değil.')+note);
+    }catch(error){
+      console.warn('[telegram] quick report failed:',String(error&&error.message||error).slice(0,140));
+      await telegramSend(chat,'Hızlı piyasa özeti şu an alınamadı. Biraz sonra tekrar dene; tam tarama arka planda devam ediyor.');
+    }
+    return;
   }
   if(command==='/durum'){
     await telegramSend(chat,'Finance Radar AI çalışıyor.\nWeb: https://finance-radar-ai.onrender.com\nVeri: '+(dashboardData?'hazır':'ilk yükleme bekleniyor')+'\nKaynak: tamamlanmış günlük kapanışlar.');return;
