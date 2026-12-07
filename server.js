@@ -335,28 +335,29 @@ function buildQuantFallback(market,reason='AI sağlayıcısı şu an yanıt verm
     }).filter(x=>x.score>=3).sort((a,b)=>b.score-a.score).slice(0,4);
     return scored;
   };
-  const format=(rows,side)=>rows.length?rows.map(x=>{
+  const format=(rows,side,marketLabel)=>rows.length?rows.map(x=>{
     const symbol=String(x.symbol||'').replace('.IS','');
-    const action=side==='buy'?(x.score>=4?'GÜÇLÜ İZLEME ADAYI':'İZLE'):'RİSK / ZAYIFLIK';
+    const blocked=marketLabel==='BIST'&&side==='buy';
+    const action=blocked?'GEÇMİŞ TESTTE DOĞRULANMADI · İZLE':side==='buy'?(x.score>=4?'GÜÇLÜ İZLEME ADAYI':'İZLE'):'RİSK / ZAYIFLIK';
     const range=Number.isFinite(x.atr14)?'ATR '+Number(x.atr14).toFixed(2):'ATR yok';
     return '- '+(x.name||symbol)+' ('+symbol+') · '+action+' · Son kapanış '+Number(x.price).toFixed(2)+' ('+(x.time?new Date(x.time).toISOString().slice(0,10):'tarih yok')+') · Günlük '+(x.change1d>=0?'+':'')+Number(x.change1d||0).toFixed(2)+'% · RSI '+Number(x.rsi14).toFixed(1)+' · 5 günlük '+(x.change5d>=0?'+':'')+Number(x.change5d).toFixed(2)+'% · '+range;
   }).join('\n'):'- Şu an eşik üstünde yeterli teknik sinyal bulunamadı.';
   const sections=[],recommendations=[];
   for(const [label,rows] of [['BIST',market.bistStocks],['ABD',market.usStocks]]) {
     const buys=make(rows,'buy'),sells=make(rows,'sell');
-    sections.push(label+' · OLUMLU TEKNİK GÖRÜNÜM\n'+format(buys,'buy'));
-    sections.push(label+' · ZAYIF TEKNİK GÖRÜNÜM\n'+format(sells,'sell'));
+    sections.push(label+' · OLUMLU TEKNİK GÖRÜNÜM\n'+format(buys,'buy',label));
+    sections.push(label+' · ZAYIF TEKNİK GÖRÜNÜM\n'+format(sells,'sell',label));
     const build=(x,side)=>{
       const atr=Number.isFinite(x.atr14)&&x.atr14>0?x.atr14:null;
-      const buy=side==='buy',action=buy?(x.score>=4?'AL':'BEKLE'):(x.score>=4?'SAT':'BEKLE');
-      const target=atr?(x.price+(buy?2:-2)*atr).toFixed(2):'belirlenemiyor';
-      const stop=atr?(x.price+(buy?-1.5:1.5)*atr).toFixed(2):'belirlenemiyor';
-      const conditions=[x.price>x.sma20?'Fiyat SMA20 üzerinde':'Fiyat SMA20 altında',x.sma50!==null&&x.sma50!==undefined?(x.price>x.sma50?'SMA50 üzerinde':'SMA50 altında'):'SMA50 verisi yok',x.rsi14>=52&&x.rsi14<=68?'RSI dengeli bölgede':('RSI '+Number(x.rsi14).toFixed(1)),x.change5d>0?'5 günlük momentum pozitif':'5 günlük momentum negatif',x.volumeRatio>=1?'Hacim ortalamanın üzerinde':'Hacim ortalamanın altında'];if(x.marketWarning)conditions.push(x.marketWarning);
+      const buy=side==='buy',evidenceBlocked=label==='BIST'&&buy,action=evidenceBlocked?'BEKLE':buy?(x.score>=4?'AL':'BEKLE'):(x.score>=4?'SAT':'BEKLE');
+      const target=!evidenceBlocked&&atr?(x.price+(buy?2:-2)*atr).toFixed(2):'belirlenemiyor';
+      const stop=!evidenceBlocked&&atr?(x.price+(buy?-1.5:1.5)*atr).toFixed(2):'belirlenemiyor';
+      const conditions=[x.price>x.sma20?'Fiyat SMA20 üzerinde':'Fiyat SMA20 altında',x.sma50!==null&&x.sma50!==undefined?(x.price>x.sma50?'SMA50 üzerinde':'SMA50 altında'):'SMA50 verisi yok',x.rsi14>=52&&x.rsi14<=68?'RSI dengeli bölgede':('RSI '+Number(x.rsi14).toFixed(1)),x.change5d>0?'5 günlük momentum pozitif':'5 günlük momentum negatif',x.volumeRatio>=1?'Hacim ortalamanın üzerinde':'Hacim ortalamanın altında'];if(evidenceBlocked)conditions.push('Üç yıllık bağımsız testte BIST AL stratejileri güvenilir performans göstermedi; yeni doğrulama tamamlanana kadar otomatik AL kapalı');if(x.marketWarning)conditions.push(x.marketWarning);
       return {asset:x.symbol,companyName:x.name||x.symbol,category:label,action,confidence:Math.min(90,55+x.score*8),horizon:'1-5 işlem günü',entry:Number(x.price).toFixed(2),target,stop,reason:conditions.join('; '),risk:atr&&atr/x.price>0.05?'Yüksek':'Orta',score:x.score};
     };
     recommendations.push(...buys.map(x=>build(x,'buy')),...sells.map(x=>build(x,'sell')));
   }
-  return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. Yalnızca son 120 saat içinde kapanış verisi bulunan ve otomatik öneriye uygun hisseler öneri havuzuna alınır. Özel pazar veya VBTS/VBMS tedbirleri ilgili hissede ayrıca belirtilir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations:guardRecommendations(recommendations,market)};
+  return {status:'fallback',headline:'Otomatik hisse taraması · ücretsiz kural tabanlı sinyaller',text:sections.join('\n\n')+'\n\nNot: Bu bölüm SMA20/50, RSI, 5 günlük momentum ve hacim koşullarını tarayan kural tabanlı yedektir; üretken AI yorumu değildir. BIST AL etiketleri, üç yıllık bağımsız testte mevcut AL stratejileri güvenilir sonuç vermediği için geçici olarak BEKLE'ye çevrilir. Yalnızca son 120 saat içinde kapanış verisi bulunan ve otomatik öneriye uygun hisseler öneri havuzuna alınır. Özel pazar veya VBTS/VBMS tedbirleri ilgili hissede ayrıca belirtilir. AL/SAT etiketleri teknik eşiklere dayanır, garanti veya kişiye özel yatırım tavsiyesi değildir. '+reason,source:'Finance Radar · yerel teknik tarama',updatedAt:new Date().toISOString(),recommendations:guardRecommendations(recommendations,market)};
 }
 function rankStocksForAi(rows,limit=20) {
   const usable=(rows||[]).filter(x=>x&&x.ok!==false&&Number.isFinite(x.price)&&Number.isFinite(x.sma20)&&Number.isFinite(x.rsi14));
