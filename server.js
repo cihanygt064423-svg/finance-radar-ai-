@@ -1154,7 +1154,7 @@ const institutionSources = [
   {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',researchUrl:'https://www.garantibbvayatirim.com.tr/arastirma-raporlari',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
   {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',researchUrl:'https://www.akyatirim.com.tr/tr/raporlarimiz/ak-yatirim-onerileri',query:'site:akyatirim.com.tr hisse öneri model portföy'},
   {market:'TR',name:'Yapı Kredi Yatırım',domain:'ykyatirim.com.tr',researchUrl:'https://www.ykyatirim.com.tr/hizmetler/arastirma',query:'site:ykyatirim.com.tr hisse öneri hedef fiyat'},
-  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',researchUrl:'https://www.ziraatyatirim.com.tr/arastirma',query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
+  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',researchUrl:'https://www.ziraatyatirim.com.tr/arastirma',extraResearchUrls:['https://service.ziraatyatirim.com.tr/hisse-oneri-portfoyu'],query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
   {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',researchUrl:'https://www.goldmansachs.com/insights',query:'site:goldmansachs.com equity research stock rating price target'},
   {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',researchUrl:'https://www.morganstanley.com/what-we-do/research',query:'site:morganstanley.com equity research stock rating price target'},
   {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',researchUrl:'https://www.jpmorgan.com/insights/research',query:'site:jpmorgan.com equity research stock rating price target'},
