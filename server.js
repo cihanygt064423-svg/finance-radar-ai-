@@ -632,7 +632,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   console.log('[ai] Gemini request started; model=gemini-4-hydrogen; keyConfigured=true');
   if(dataCedarStatus.state!=='completed') {
     console.warn('[ai] blocked: independent price verification is not complete; state='+dataCedarStatus.state);
-    return {...ruleBased,status:'fallback',headline:'AI raporu beklemede · bağımsız fiyat doğrulaması tamamlanmadı',text:'Gemini analizi üretilmedi. Önce takip evrenindeki fiyatların bağımsız kapanış kontrolü tamamlanmalı.'};
+    return {...ruleBased,status:'fallback',headline:'AI raporu beklemede · bağımsız fiyat doğrulaması tamamlanmadı',freeAnalysis:ruleBased,recommendations:ruleBased.recommendations||[],text:(ruleBased.text||'Ücretsiz teknik tarama raporu hazırlanamadı.')+'\\n\\nGemini analizi üretilmedi. Bağımsız kapanış kontrolü tamamlanana kadar AI değerlendirmesi beklemede.'};
   }
   const compact=x=>({
     symbol:x.symbol,name:x.name,close:x.price,change1d:x.change1d,change5d:x.change5d,
@@ -778,7 +778,8 @@ async function maybeRunDailyAi(market,macro,news,analysis) {
   console.log('[ai] daily analysis started for '+today+' (Europe/Istanbul)');
   let succeeded=false;
   try {
-    const ai=await getAiAnalysis(market,macro,news,analysis);
+    const freeTechnicalAnalysis=buildQuantFallback(market,'Gemini günlük değerlendirmesi hazırlanıyor; ücretsiz teknik tarama bağımsız olarak hazırdır.');
+    const ai=await getAiAnalysis(market,macro,news,freeTechnicalAnalysis);
     if(ai&&ai.status==='ok') {
       latestAiAnalysis={...ai,analysisDate:today,scheduledTime:'12:00 Europe/Istanbul'};
       lastSuccessfulAiAnalysis=latestAiAnalysis;
