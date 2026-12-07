@@ -49,7 +49,7 @@ function renderAi(ai,market){
  put('ai-status',ai.status==='ok'?'GEMINI AI · ÜCRETSİZ KOTA':ai.status==='stale'?'ÖNCEKİ AI RAPORU · GÜNCEL DEĞİL':ai.status==='cached'?'ÖNBELLEKTEKİ AI RAPORU':'AI RAPORU BEKLENİYOR');
  put('ai-headline',aiReady?(ai.headline||'Günlük AI değerlendirmesi'):'Üretken AI değerlendirmesi henüz alınamadı');
  put('ai-text',aiReady?(ai.text||'AI raporu boş döndü.'):(ai.lastAttemptError||'Gemini ücretsiz API yanıtı bekleniyor. Ücretsiz teknik tarama yukarıda ayrı gösterilir.'));
- put('ai-meta',(ai.source||'Google Gemini ücretsiz API katmanı')+' · '+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString('tr-TR'):'AI raporu zamanı bekleniyor')+' · AI yorumu karar desteğidir; otomatik emir veya kişisel yatırım tavsiyesi değildir.');
+ put('ai-meta',(ai.source||'Google Gemini ücretsiz API katmanı')+' · '+(ai.updatedAt?new Date(ai.updatedAt).toLocaleString('tr-TR'):'AI raporu zamanı bekleniyor')+' · AI yorumu karar desteğidir; otomatik emir veya kişisel yatırım tavsiyesi değildir. Google ücretsiz katmanında gönderilen piyasa verileri ürün geliştirmede kullanılabilir.');
  const el=document.getElementById('free-recommendations');el.innerHTML='';
  const stocks=[...(market.bistStocks||[]),...(market.usStocks||[])];
  const groups=[{key:'BIST',label:'TÜRKİYE · BIST'},{key:'ABD',label:'ABD · NYSE / NASDAQ'}];
