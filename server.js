@@ -64,19 +64,32 @@ async function yahoo(symbol) {
 }
 async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
 
-async function safeGramMetal(code,cacheKey,label) {
-  try {
-    return await cached('macro:'+cacheKey,async()=>{
-      const j=await fetchJson('https://turkishlirarates.com/data/v1/rates.json');
-      const rows=j&&j.market&&j.market.gold_silver||[];
-      const x=rows.find(v=>String(v.code||'').toUpperCase()===code);
-      if(!x||!Number.isFinite(Number(x.sell))) throw new Error(label+' verisi yok');
-      return {ok:true,price:Number(x.sell),change:x.change_24h!==null&&x.change_24h!==undefined&&Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'Serbest piyasa satış'};
-    },60000);
-  } catch(e) { return {ok:false,error:label+' verisi şu an alınamıyor'}; }
+async function xausSpot() {
+  return cached('xaus:spot-try-gram',async()=>{
+    const j=await fetchJson('https://xaus.com/api/v1/spot?currency=TRY&unit=gram&compact=1');
+    const updated=Date.parse(j.updated_at||'');
+    const age=Date.now()-updated;
+    if(!j||j.data_state?.status!=='fresh'||j.fx_stale===true||!Number.isFinite(updated)||age< -60000||age>5*60_000) {
+      throw new Error('Spot veya USD/TRY dönüşüm verisi güncel değil');
+    }
+    const gold=Number(j.xau&&j.xau.price);
+    const silverUsd=Number(j.silver_usd_oz);
+    const fx=Number(j.fx_rate);
+    const silver=silverUsd*fx/31.1034768;
+    if(!Number.isFinite(gold)||gold<=0||!Number.isFinite(silver)||silver<=0||!Number.isFinite(fx)||fx<=0) {
+      throw new Error('Spot metal verisi geçersiz');
+    }
+    return {gold,silver,updatedAt:j.price_as_of||j.data_state?.as_of||j.updated_at,generatedAt:j.updated_at,source:'XAUS spot · orta piyasa · TRY/gram'};
+  },60000);
 }
-async function safeGramGold(){return safeGramMetal('XAU_GRAM','gram-gold','Gram altın');}
-async function safeGramSilver(){return safeGramMetal('XAG_GRAM','gram-silver','Gram gümüş');}
+async function safeGramGold(){
+  try { const j=await xausSpot(); return {ok:true,price:j.gold,change:null,time:j.updatedAt,source:j.source}; }
+  catch(e) { console.error('[metals] gold spot unavailable:',String(e.message||e)); return {ok:false,error:'Güncel spot altın verisi alınamadı'}; }
+}
+async function safeGramSilver(){
+  try { const j=await xausSpot(); return {ok:true,price:j.silver,change:null,time:j.generatedAt,source:j.source}; }
+  catch(e) { console.error('[metals] silver spot unavailable:',String(e.message||e)); return {ok:false,error:'Güncel spot gümüş verisi alınamadı'}; }
+}
 
 
 async function yahooStock(symbol) {
