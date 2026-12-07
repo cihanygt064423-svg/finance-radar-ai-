@@ -164,9 +164,9 @@ function renderAi(ai,market,freeData){
    const card=document.createElement('div');card.className='recommendation';
    const top=document.createElement('div');top.className='rec-top';
    const title=document.createElement('b');title.textContent=(r.companyName?r.companyName+' · ':'')+String(r.asset||'').replace('.IS','');
-   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent=(r.action||'BEKLE')+' · '+(r.confidence??'—')+'/100';
+   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent='İşlem '+(r.action||'BEKLE')+' · Analiz '+(r.analyticalStance||'NÖTR')+' '+(r.analyticalScore??r.confidence??'—')+'/100';
    top.append(title,badge);
-   const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Fiyat: '+(r.entry||'belirlenmiyor')+' · Vade: '+(r.horizon||'1-5 işlem günü')+'\nGerekçe: '+(r.reason||'Gerekçe sunulmadı')+'\nRisk: '+(r.risk||'Belirtilmedi');
+   const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Kapanış: '+(r.entry||'belirlenemiyor')+' · Vade: '+(r.horizon||'1-5 işlem günü')+'\nAnaliz: '+(r.reason||'Gerekçe sunulmadı')+'\nTakip koşulu: '+(r.watchTrigger||'—')+' · Risk: '+(r.risk||'Belirtilmedi')+(r.action==='BEKLE'?'\nNot: Analitik görüş, bağımsız fiyat/kimlik kontrolü tamamlanmadan sanal işlem sinyaline dönüşmez.':'');
    card.append(top,detail);aiEl.append(card);
   });
  }
