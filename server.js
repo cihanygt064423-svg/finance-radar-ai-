@@ -1324,7 +1324,9 @@ async function fetchInstitutionResearch(source){
   institutionalSourceStatus[source.name]={pageOk,rssOk,checkedAt:new Date().toISOString()};
   const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'||row.recordType==='official_recommendation'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
   const finalRows=[...unique.values()];
-  console.log('[institutional] '+source.name+' page='+pageOk+' rss='+rssOk+' total='+finalRows.length+' explicitCalls='+finalRows.filter(x=>['AL','SAT'].includes(x.action)&&x.ticker).length);
+  const recent7=finalRows.filter(x=>Date.parse(x.published)>=Date.now()-7*86400000);
+  const explicit7=recent7.filter(x=>['AL','SAT'].includes(x.action)&&x.ticker&&x.recordType!=='closed_historical');
+  console.log('[institutional] '+source.name+' page='+pageOk+' rss='+rssOk+' total='+finalRows.length+' explicitCalls30d='+finalRows.filter(x=>['AL','SAT'].includes(x.action)&&x.ticker).length+' recent7d='+recent7.length+' eligible7d='+explicit7.length+' samples='+JSON.stringify(recent7.slice(0,8).map(x=>({date:String(x.published).slice(0,10),ticker:x.ticker,action:x.action,type:x.recordType,title:String(x.title||'').slice(0,90)}))));
   return finalRows;
 }
 async function getInstitutionalResearch(){
