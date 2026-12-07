@@ -64,17 +64,19 @@ async function yahoo(symbol) {
 }
 async function safeYahoo(symbol) { try { return {ok:true,...await yahoo(symbol)}; } catch(e) { return {ok:false,error:'Kaynak şu an yanıt vermedi'}; } }
 
-async function safeGramGold() {
+async function safeGramMetal(code,cacheKey,label) {
   try {
-    return await cached('macro:gram-gold',async()=>{
+    return await cached('macro:'+cacheKey,async()=>{
       const j=await fetchJson('https://turkishlirarates.com/data/v1/rates.json');
       const rows=j&&j.market&&j.market.gold_silver||[];
-      const x=rows.find(v=>String(v.code||'').toUpperCase()==='XAU_GRAM');
-      if(!x||!Number.isFinite(Number(x.sell))) throw new Error('Gram altın verisi yok');
-      return {ok:true,price:Number(x.sell),change:x.change_24h!==null&&x.change_24h!==undefined&&Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'TurkishLiraRates · serbest piyasa satış'};
+      const x=rows.find(v=>String(v.code||'').toUpperCase()===code);
+      if(!x||!Number.isFinite(Number(x.sell))) throw new Error(label+' verisi yok');
+      return {ok:true,price:Number(x.sell),change:x.change_24h!==null&&x.change_24h!==undefined&&Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'Serbest piyasa satış'};
     },60000);
-  } catch(e) { return {ok:false,error:'Gram altın verisi şu an alınamıyor'}; }
+  } catch(e) { return {ok:false,error:label+' verisi şu an alınamıyor'}; }
 }
+async function safeGramGold(){return safeGramMetal('XAU_GRAM','gram-gold','Gram altın');}
+async function safeGramSilver(){return safeGramMetal('XAG_GRAM','gram-silver','Gram gümüş');}
 
 
 async function yahooStock(symbol) {
@@ -870,7 +872,7 @@ async function allData() {
     mapLimit(keys,3,k=>safeYahoo(symbols[k])),
     mapLimit(bistSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name,recommendationEligible:x.recommendationEligible,marketStatus:x.marketStatus,marketWarning:x.marketWarning})),
     mapLimit(usSymbols,10,async x=>({...await safeYahooStock(x.symbol),name:x.name})),
-    Promise.all([safeYahoo('USDTRY=X'),safeYahoo('EURTRY=X'),safeYahoo('^VIX'),safeGramGold()]),
+    Promise.all([safeYahoo('USDTRY=X'),safeYahoo('EURTRY=X'),safeYahoo('^VIX'),safeGramGold(),safeGramSilver()]),
     Promise.allSettled([
       cached('rss:bloomberght-equity',()=>rss('https://www.bloomberght.com/rss/tum-haberler.xml','Bloomberg HT'),300000),
       cached('rss:trt-ekonomi-equity',()=>rss('https://www.trthaber.com/ekonomi_articles.rss','TRT Haber'),300000),
@@ -890,7 +892,7 @@ async function allData() {
   const quoteTypeCounts=identityAudit.filter(x=>x&&x.ok).reduce((a,x)=>{const k=x.quoteType||'BİLDİRİLMEDİ';a[k]=(a[k]||0)+1;return a;},{});
   console.log('[data-meta] BIST venues '+JSON.stringify(bistExchangeCounts)+'; currencies '+JSON.stringify(currencyCounts)+'; quote types '+JSON.stringify(quoteTypeCounts));
   const market={};keys.forEach((k,i)=>market[k]=indexResults[i]);
-  ['usdtry','eurtry','vix','gramGold'].forEach((k,i)=>market[k]=macroResults[i]);
+  ['usdtry','eurtry','vix','gramGold','gramSilver'].forEach((k,i)=>market[k]=macroResults[i]);
   const rankMovers=rows=>rows.filter(x=>x&&x.ok&&x.identityValid===true&&Number.isFinite(x.change1d)).sort((a,b)=>b.change1d-a.change1d);
   market.bistStockChecks=bistResults;
   market.usStockChecks=usResults;
