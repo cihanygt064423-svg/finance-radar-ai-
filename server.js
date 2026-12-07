@@ -665,7 +665,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     JSON.stringify(snapshot)
   ].join('\n\n');
   try {
-    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash-lite','gemini-2.5-flash','gemini-2.0-flash'];
+    const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash','gemini-2.0-flash'];
     let models=preferredModels;
     // Ask Gemini which models this API key can currently use; retain a known fallback list if discovery is unavailable.
     try {
