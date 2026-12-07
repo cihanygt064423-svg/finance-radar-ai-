@@ -1150,16 +1150,16 @@ async function configureTelegramWebhook() {
 
 /* Institutional research radar: primary-domain-only, 7-day active window. */
 const institutionSources = [
-  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',query:'site:isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
-  {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
-  {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',query:'site:akyatirim.com.tr hisse öneri model portföy'},
-  {market:'TR',name:'Yapı Kredi Yatırım',domain:'yk-yatirim.com.tr',query:'site:yk-yatirim.com.tr hisse öneri hedef fiyat'},
-  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
-  {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',query:'site:goldmansachs.com equity research stock rating price target'},
-  {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',query:'site:morganstanley.com equity research stock rating price target'},
-  {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',query:'site:jpmorgan.com equity research stock rating price target'},
-  {market:'US',name:'Bank of America',domain:'bankofamerica.com',query:'site:bankofamerica.com equity research stock rating price target'},
-  {market:'US',name:'Citi',domain:'citigroup.com',query:'site:citigroup.com equity research stock rating price target'}
+  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',researchUrl:'https://www.isyatirim.com.tr/tr-tr/analiz/arastirma-raporlari/Sayfalar/default.aspx',query:'site:isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
+  {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',researchUrl:'https://www.garantibbvayatirim.com.tr/arastirma-raporlari',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
+  {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',researchUrl:'https://www.akyatirim.com.tr/tr/raporlarimiz/ak-yatirim-onerileri',query:'site:akyatirim.com.tr hisse öneri model portföy'},
+  {market:'TR',name:'Yapı Kredi Yatırım',domain:'ykyatirim.com.tr',researchUrl:'https://www.ykyatirim.com.tr/hizmetler/arastirma',query:'site:yk-yatirim.com.tr hisse öneri hedef fiyat'},
+  {market:'TR',name:'Ziraat Yatırım',domain:'ziraatyatirim.com.tr',researchUrl:'https://www.ziraatyatirim.com.tr/',query:'site:ziraatyatirim.com.tr hisse öneri araştırma'},
+  {market:'US',name:'Goldman Sachs',domain:'goldmansachs.com',researchUrl:'https://www.goldmansachs.com/what-we-do/research.html',query:'site:goldmansachs.com equity research stock rating price target'},
+  {market:'US',name:'Morgan Stanley',domain:'morganstanley.com',researchUrl:'https://www.morganstanley.com/what-we-do/research',query:'site:morganstanley.com equity research stock rating price target'},
+  {market:'US',name:'J.P. Morgan',domain:'jpmorgan.com',researchUrl:'https://www.jpmorgan.com/insights/research',query:'site:jpmorgan.com equity research stock rating price target'},
+  {market:'US',name:'Bank of America',domain:'bofa.com',researchUrl:'https://business.bofa.com/en-us/content/market-strategies-insights.html',query:'site:bankofamerica.com equity research stock rating price target'},
+  {market:'US',name:'Citi',domain:'citigroup.com',researchUrl:'https://www.citigroup.com/global/insights/research',query:'site:citigroup.com equity research stock rating price target'}
 ];
 let institutionalResearchCache={at:0,value:null};
 function xmlText(value){
