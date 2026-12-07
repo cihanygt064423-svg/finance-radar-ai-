@@ -1150,7 +1150,7 @@ async function configureTelegramWebhook() {
 
 /* Institutional research radar: primary-domain-only, 7-day active window. */
 const institutionSources = [
-  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',researchUrl:'https://www.isyatirim.com.tr/tr-tr/analiz/arastirma-raporlari/Sayfalar/default.aspx',query:'site:isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
+  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',researchUrl:'https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/takip-listesi.aspx',extraResearchUrls:['https://arastirma.isyatirim.com.tr/'],query:'site:arastirma.isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
   {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',researchUrl:'https://www.garantibbvayatirim.com.tr/arastirma-raporlari',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
   {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',researchUrl:'https://www.akyatirim.com.tr/tr/raporlarimiz/ak-yatirim-onerileri',query:'site:akyatirim.com.tr hisse öneri model portföy'},
   {market:'TR',name:'Yapı Kredi Yatırım',domain:'ykyatirim.com.tr',researchUrl:'https://www.ykyatirim.com.tr/hizmetler/arastirma',query:'site:ykyatirim.com.tr hisse öneri hedef fiyat'},
@@ -1226,6 +1226,22 @@ function parseInstitutionHtml(source,html){
       action:classifyInstitutionalHeadline(combined),...detail,sourceDomain:source.domain,publisher:source.name,
       contentType:/\.pdf(?:$|\?)/i.test(url)?'PDF raporu':'Resmî araştırma sayfası',recordType:'official_page'});
   }
+  // İş Yatırım's public tracking list exposes ticker, recommendation, target price and recommendation date in a table.
+  if(source.name==='İş Yatırım'){
+    const trs=[...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)];
+    for(const tr of trs){
+      const cells=[...tr[1].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(x=>decodeInstitutionHtml(x[1]));
+      if(cells.length<5||!/^([A-Z]{4,5})$/.test(cells[0])||!['AL','SAT','TUT','G.G.','Ö.Y.'].includes(cells[1]))continue;
+      const recommendationDate=parseInstitutionDate(cells[4]);
+      if(!recommendationDate||recommendationDate.getTime()<cutoff||recommendationDate.getTime()>now+86400000)continue;
+      const parseTrNumber=value=>{const n=Number(String(value||'').replace(/\./g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
+      rows.push({id:crypto.createHash('sha1').update('is-recommendation|'+cells.join('|')).digest('hex').slice(0,16),
+        market:'TR',institution:source.name,title:cells[0]+' · '+cells[1]+' · hisse takip önerisi',
+        url:source.researchUrl,published:recommendationDate.toISOString(),action:cells[1]==='AL'||cells[1]==='SAT'||cells[1]==='TUT'?cells[1]:'BELİRTİLMEMİŞ',
+        ticker:cells[0],targetPrice:parseTrNumber(cells[2]),upsidePct:parseTrNumber(cells[3]),
+        targetCurrency:'TRY',recordType:'official_recommendation',contentType:'Resmî hisse öneri tablosu',publisher:source.name});
+    }
+  }
   // Ak Yatırım publishes a public, structured closed-trade performance table.
   // Keep these explicitly marked as closed historical recommendations, never as active calls.
   if(source.name==='Ak Yatırım'){
@@ -1273,14 +1289,17 @@ async function enrichInstitutionPdf(row){
 }
 async function fetchInstitutionResearch(source){
   const out=[];let pageOk=false,rssOk=false;
-  try{
-    const html=await fetchText(source.researchUrl);
-    const pageRows=parseInstitutionHtml(source,html);pageOk=true;
-    const pdfRows=pageRows.filter(x=>x.contentType==='PDF raporu').slice(0,2);
-    const pdfEnriched=await Promise.all(pdfRows.map(enrichInstitutionPdf));
-    const enrichedByUrl=new Map(pdfEnriched.map(x=>[x.url,x]));
-    out.push(...pageRows.map(x=>enrichedByUrl.get(x.url)||x));
-  }catch(error){console.warn('[institutional] '+source.name+' official page failed:',String(error&&error.message||error).slice(0,100));}
+  for(const pageUrl of [source.researchUrl,...(source.extraResearchUrls||[])]){
+    try{
+      const html=await fetchText(pageUrl);
+      const pageSource={...source,researchUrl:pageUrl};
+      const pageRows=parseInstitutionHtml(pageSource,html);pageOk=true;
+      const pdfRows=pageRows.filter(x=>x.contentType==='PDF raporu').slice(0,2);
+      const pdfEnriched=await Promise.all(pdfRows.map(enrichInstitutionPdf));
+      const enrichedByUrl=new Map(pdfEnriched.map(x=>[x.url,x]));
+      out.push(...pageRows.map(x=>enrichedByUrl.get(x.url)||x));
+    }catch(error){console.warn('[institutional] '+source.name+' official page failed:',String(error&&error.message||error).slice(0,100));}
+  }
   const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   try{
     const xml=await fetchText(url);
@@ -1302,7 +1321,7 @@ async function fetchInstitutionResearch(source){
     }
   }catch(error){console.warn('[institutional] '+source.name+' RSS failed:',String(error&&error.message||error).slice(0,100));}
   institutionalSourceStatus[source.name]={pageOk,rssOk,checkedAt:new Date().toISOString()};
-  const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
+  const unique=new Map();for(const row of out){const key=row.recordType==='closed_historical'||row.recordType==='official_recommendation'?row.id:row.url; if(!unique.has(key))unique.set(key,row);}
   return [...unique.values()];
 }
 async function getInstitutionalResearch(){
