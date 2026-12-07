@@ -85,7 +85,7 @@
 <div class="inst-summary" id="inst-summary">
 <div class="inst-stat"><small>Son 7 gün rapor</small><b>—</b></div><div class="inst-stat"><small>AL görüşü</small><b>—</b></div><div class="inst-stat"><small>SAT görüşü</small><b>—</b></div><div class="inst-stat"><small>TUT görüşü</small><b>—</b></div>
 </div>
-<div class="inst-source-grid" id="inst-sources"></div>
+<div id="inst-consensus"></div><div class="inst-source-grid" id="inst-sources"></div>
 <div id="inst-reports"><div class="empty">Kurum kaynakları kontrol ediliyor…</div></div>
 <div class="inst-note" id="inst-note">Veri kontrol ediliyor. Kaynak erişilemezse öneri uydurulmaz. Hedef fiyat ve vade başlıkta açıkça bulunmuyorsa boş bırakılır.</div>
 </article>
@@ -497,6 +497,12 @@ function renderInstitutionalResearch(){
  const counts={AL:rows.filter(x=>x.action==='AL').length,SAT:rows.filter(x=>x.action==='SAT').length,TUT:rows.filter(x=>x.action==='TUT').length};
  summary.innerHTML='';
  [['Gösterilen rapor',rows.length],['AL görüşü',counts.AL],['SAT görüşü',counts.SAT],['TUT görüşü',counts.TUT]].forEach(([label,value])=>{const box=document.createElement('div');box.className='inst-stat';const small=document.createElement('small');small.textContent=label;const b=document.createElement('b');b.textContent=String(value);box.append(small,b);summary.append(box);});
+ const consensus=document.getElementById('inst-consensus');consensus.innerHTML='';
+ const grouped={};rows.filter(x=>x.ticker&&['AL','SAT','TUT'].includes(x.action)&&x.recordType!=='closed_historical').forEach(x=>{const key=x.market+'|'+x.ticker;(grouped[key]||(grouped[key]={ticker:x.ticker,market:x.market,byInstitution:{}})).byInstitution[x.institution]=x.action;});
+ const shared=Object.values(grouped).filter(x=>Object.keys(x.byInstitution).length>=2).sort((a,b)=>Object.keys(b.byInstitution).length-Object.keys(a.byInstitution).length);
+ const consensusTitle=document.createElement('div');consensusTitle.className='placeholder';consensusTitle.textContent='KURUMLARIN ORTAK GÖRÜŞÜ · En az 2 farklı kurumun açık hisse tavsiyesi';consensus.append(consensusTitle);
+ if(shared.length){shared.slice(0,6).forEach(x=>{const values=Object.values(x.byInstitution),al=values.filter(v=>v==='AL').length,sat=values.filter(v=>v==='SAT').length,tut=values.filter(v=>v==='TUT').length;const row=document.createElement('div');row.className='inst-report';const strong=document.createElement('b');strong.textContent=x.ticker;const meta=document.createElement('div');meta.className='inst-report-meta';meta.textContent=al+' AL · '+tut+' TUT · '+sat+' SAT · '+values.length+' kurum';row.append(strong,meta);consensus.append(row);});}
+ else{const empty=document.createElement('div');empty.className='inst-note';empty.textContent='Henüz aynı hisse için en az iki kurumdan güncel ve açık tavsiye yakalanmadı. Tek kurum görüşü ortak görüş gibi sunulmaz.';consensus.append(empty);}
  const sources=document.getElementById('inst-sources');sources.innerHTML='';
  const coverage=(institutionalArchive?data.archiveCoverage:data.coverage)||{};
  (institutionalArchive?['TR','US']:[market]).forEach(m=>(coverage[m]||[]).forEach(x=>{const box=document.createElement('div');box.className='inst-source';const link=document.createElement('a');link.href=x.researchUrl||'#';link.target='_blank';link.rel='noopener noreferrer';link.textContent=x.institution;link.style.color='var(--text)';link.style.textDecoration='none';link.style.fontWeight='750';const status=document.createElement('small');status.textContent=x.error?'Erişim yok':(x.pageOk?'Resmî sayfa ✓':'Sayfa kapalı')+' · '+(x.rssOk?'Akış ✓':'Akış yok')+' · '+x.count+' kayıt';box.append(link,status);sources.append(box);}));
@@ -507,7 +513,7 @@ function renderInstitutionalResearch(){
   const a=document.createElement('a');a.href=x.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=x.institution+' · '+x.title;
   const pill=document.createElement('span');pill.className='inst-pill '+(x.action==='AL'?'buy':x.action==='SAT'?'sell':x.action==='TUT'?'hold':'');pill.textContent=x.recordType==='closed_historical'?'KAPANMIŞ · '+x.action:x.action;
   top.append(a,pill);const meta=document.createElement('div');meta.className='inst-report-meta';
-  const details=[new Date(x.published).toLocaleString('tr-TR'),x.ticker?'Kod: '+x.ticker:'',x.entryPrice?'Giriş: '+x.entryPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.targetPrice?'Hedef/Kâr al: '+x.targetPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.stopPrice?'Zarar kes: '+x.stopPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.horizon?'Vade: '+x.horizon:'',x.closedAt?'Kapanış: '+new Date(x.closedAt).toLocaleDateString('tr-TR'):'',x.contentType||'',x.publisher].filter(Boolean);
+  const details=[new Date(x.published).toLocaleString('tr-TR'),x.ticker?'Kod: '+x.ticker:'',x.entryPrice?'Giriş: '+x.entryPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.targetPrice?'Hedef/Kâr al: '+x.targetPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.stopPrice?'Zarar kes: '+x.stopPrice.toLocaleString('tr-TR')+' '+x.targetCurrency:'',x.horizon?'Vade: '+x.horizon:'',x.upsidePct!==null&&x.upsidePct!==undefined?'Potansiyel: %'+x.upsidePct:'',x.closedAt?'Kapanış: '+new Date(x.closedAt).toLocaleDateString('tr-TR'):'',x.contentType||'',x.publisher].filter(Boolean);
   meta.textContent=details.join(' · ');item.append(top,meta);list.append(item);
  });
  if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=institutionalArchive?'Son 8–30 gün aralığında doğrulanmış kurum içeriği bulunamadı.': 'Bu dönemde kurumların kendi alan adında doğrulanmış rapor bulunamadı. Bu, kurumun görüşü olmadığı anlamına gelmez.';list.append(empty);}
