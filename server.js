@@ -691,7 +691,7 @@ const server=http.createServer(async(req,res)=>{
 function validateFrontendScripts() {
   const htmlPath=path.join(__dirname,'public','index.html');
   const html=fs.readFileSync(htmlPath,'utf8');
-  const scripts=[...html.matchAll(/<script\\b[^>]*>([\\s\\S]*?)<\\/script>/gi)];
+  const scripts=[...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)];
   if(!scripts.length) throw new Error('Frontend inline script bulunamadı');
   scripts.forEach((match,i)=>new vm.Script(match[1],{filename:'public/index.html:inline-script-'+(i+1)}));
   console.log('[smoke] '+scripts.length+' frontend inline script(s) parsed successfully');
