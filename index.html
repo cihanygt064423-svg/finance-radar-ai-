@@ -503,6 +503,16 @@ function renderInstitutionalResearch(){
   });
   t.append(head,body);table.append(t);list.append(table);
  }
+ const coverage=(data.coverage||{})[institutionalMarket]||[];
+ const sourceGrid=document.createElement('div');sourceGrid.className='inst-source-grid';
+ coverage.forEach(source=>{
+  const card=document.createElement('div');card.className='inst-source';
+  const link=document.createElement('a');link.href=source.researchUrl;link.target='_blank';link.rel='noopener noreferrer';link.textContent=source.institution;link.style.cssText='color:var(--text);font-weight:750;text-decoration:none';
+  const status=document.createElement('small');status.textContent=source.available?'Kaynak yanıt verdi':'Kaynağa erişilemedi';status.style.color=source.available?'var(--green)':'var(--red)';
+  const detail=document.createElement('small');detail.textContent='Sayfa: '+(source.pageOk?'OK':'—')+' · RSS: '+(source.rssOk?'OK':'—')+' · Son 7 gün yayın: '+(Number(source.count)||0);
+  card.append(link,status,detail);sourceGrid.append(card);
+ });
+ if(coverage.length)list.append(sourceGrid);
  document.getElementById('inst-status').textContent=rows.length+' açık tavsiye · son 7 gün';
  const tr=document.getElementById('inst-tab-tr'),us=document.getElementById('inst-tab-us');
  [[tr,institutionalMarket==='TR'],[us,institutionalMarket==='US']].forEach(([b,on])=>{b.classList.toggle('active',on);b.setAttribute('aria-selected',String(on));});
