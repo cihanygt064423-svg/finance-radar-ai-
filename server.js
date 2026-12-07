@@ -699,11 +699,18 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       console.log('[ai] Gemini request attempt; model='+model);
       let response;
       try {
-      response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
+      const useInteractions=/^(gemini-flash(-lite)?-latest|gemini-3\\.5-flash-lite)$/.test(model);
+      const requestUrl=useInteractions
+        ? 'https://generativelanguage.googleapis.com/v1beta/interactions'
+        : 'https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent';
+      const requestBody=useInteractions
+        ? {model,input:prompt,response_format:{type:'text',mime_type:'application/json'}}
+        : {contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2400,responseMimeType:'application/json'}};
+      response=await fetch(requestUrl,{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2400,responseMimeType:'application/json'}}),
-        signal:AbortSignal.timeout(12000)
+        body:JSON.stringify(requestBody),
+        signal:AbortSignal.timeout(useInteractions?45000:30000)
       });
       } catch(requestError) {
         lastError=String(requestError&&requestError.message||requestError).slice(0,180);
@@ -718,7 +725,9 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         if([429,500,502,503,504].includes(response.status)) continue;
         return {...ruleBased,status:'fallback',lastAttemptError:detail};
       }
-      const textValue=(body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\\n').trim();
+      const interactionText=typeof body.output_text==='string'?body.output_text:
+        (body.steps||[]).filter(step=>step.type==='model_output').flatMap(step=>Array.isArray(step.content)?step.content:[]).map(part=>part.text||'').join('\\n');
+      const textValue=(interactionText|| (body.candidates||[]).flatMap(c=>c.content&&c.content.parts||[]).map(p=>p.text||'').join('\\n')).trim();
       if(!textValue) {
         const detail='Gemini yanıtı boş veya metin içermiyor.';
         console.warn('[ai] Gemini response contained no text; model='+model+'; finishReason='+(body.candidates&&body.candidates[0]&&body.candidates[0].finishReason||'unknown'));
