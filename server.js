@@ -71,7 +71,7 @@ async function safeGramGold() {
       const rows=j&&j.market&&j.market.gold_silver||[];
       const x=rows.find(v=>String(v.code||'').toUpperCase()==='XAU_GRAM');
       if(!x||!Number.isFinite(Number(x.sell))) throw new Error('Gram altın verisi yok');
-      return {ok:true,price:Number(x.sell),change:Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'TurkishLiraRates · serbest piyasa satış'};
+      return {ok:true,price:Number(x.sell),change:x.change_24h!==null&&x.change_24h!==undefined&&Number.isFinite(Number(x.change_24h))?Number(x.change_24h)*100:null,time:x.time||j.market.updated||null,source:'TurkishLiraRates · serbest piyasa satış'};
     },60000);
   } catch(e) { return {ok:false,error:'Gram altın verisi şu an alınamıyor'}; }
 }
