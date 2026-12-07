@@ -695,7 +695,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       const response=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent',{
         method:'POST',
         headers:{'Content-Type':'application/json','x-goog-api-key':apiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:1600}}),
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:prompt}]}],generationConfig:{temperature:0.2,maxOutputTokens:2400,responseMimeType:'application/json'}}),
         signal:AbortSignal.timeout(25000)
       });
       const body=await response.json().catch(()=>({}));
@@ -720,7 +720,13 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       } catch(parseError) {
         console.warn('[ai] structured response parse failed; AI virtual portfolio picks disabled');
       }
-      const aiText=structured&&typeof structured.analysis==='string'?structured.analysis:textValue;
+      const aiText=structured&&typeof structured.analysis==='string'?structured.analysis:'';
+      if(!structured||!aiText.trim()||aiText.trim().length<450||/Sen Finance Radar AI içinde çalışan|Yalnızca aşağıdaki JSON verisini kullan|ÇIKTIYI SADECE/i.test(aiText)) {
+        const detail='Gemini geçerli ve yeterince kapsamlı JSON piyasa analizi üretmedi; yanıt reddedildi.';
+        console.warn('[ai] invalid/incomplete Gemini analysis rejected; model='+model+'; chars='+textValue.length+'; structured='+(!!structured)+'; analysisChars='+aiText.trim().length);
+        lastError=detail;
+        continue;
+      }
       const rawPicks=structured&&Array.isArray(structured.recommendations)?structured.recommendations:[];
       const aiPicks=rawPicks.slice(0,5).map(p=>{
         const asset=String(p&&p.asset||'').toUpperCase().trim();
