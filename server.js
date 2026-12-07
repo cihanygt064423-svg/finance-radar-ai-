@@ -2,6 +2,7 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
+const crypto = require('node:crypto');
 const PORT = Number(process.env.PORT || 10000);
 const cache = new Map();
 const TTL = 60_000;
@@ -847,8 +848,76 @@ async function getEconomicCalendar() {
   const value={updatedAt:new Date().toISOString(),source:'Türkiye: Türkçe doğrulanmış etkinlikler + TCMB resmî takvimi; ABD: biquote US',turkey:translatedTurkey,us:translatedUs};
   calendarCache={at:Date.now(),value};return value;
 }
+
+/* telegram webhook integration: reuses the existing free web service; no extra Render service */
+const telegramToken=String(process.env.TELEGRAM_BOT_TOKEN||'').trim();
+const telegramChatId=String(process.env.TELEGRAM_CHAT_ID||'').trim();
+const telegramWebhookPath=telegramToken?'/telegram/webhook/'+crypto.createHash('sha256').update(telegramToken).digest('hex').slice(0,40):'';
+async function telegramApi(method,payload={}) {
+  if(!telegramToken) throw new Error('TELEGRAM_BOT_TOKEN tanımlı değil');
+  const response=await fetch('https://api.telegram.org/bot'+telegramToken+'/'+method,{
+    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)
+  });
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok||!data.ok) throw new Error('Telegram API '+response.status);
+  return data.result;
+}
+async function telegramSend(chatId,textValue) {
+  return telegramApi('sendMessage',{chat_id:chatId,text:String(textValue||'').slice(0,3900),disable_web_page_preview:true});
+}
+function telegramReport(kind='all') {
+  if(!dashboardData||!dashboardData.market) return '';
+  const m=dashboardData.market, lines=['FINANCE RADAR AI · PİYASA RAPORU', 'Veri zamanı: '+new Date(dashboardData.updatedAt||Date.now()).toLocaleString('tr-TR',{timeZone:'Europe/Istanbul'})];
+  const show=(label,key)=>{const x=m[key];if(x&&x.ok&&Number.isFinite(x.price))lines.push(label+': '+Number(x.price).toLocaleString('tr-TR',{maximumFractionDigits:2})+(Number.isFinite(x.change)?' ('+(x.change>=0?'+':'')+x.change.toFixed(2)+'%)':''));};
+  if(kind!=='bist'){show('BIST 100','bist100');show('S&P 500','sp500');show('Nasdaq','nasdaq');show('Ons altın','gold');show('Gümüş','silver');show('Bitcoin','btc');}
+  if(kind!=='markets'){
+    lines.push('', 'BIST izleme adayları:');
+    const picks=(m.bistStocks||[]).filter(x=>x&&x.ok&&x.identityValid===true&&x.recommendationEligible!==false&&Number.isFinite(x.rsi14)).sort((a,b)=>Number(b.rsi14)-Number(a.rsi14)).slice(0,5);
+    if(picks.length) for(const x of picks) lines.push((x.name||x.symbol)+' ('+String(x.symbol||'').replace('.IS','')+') · kapanış '+Number(x.price).toFixed(2)+' · RSI '+Number(x.rsi14).toFixed(1));
+    else lines.push('Şu an doğrulanmış izleme adayı yok.');
+    if(dashboardData.aiAnalysis&&dashboardData.aiAnalysis.headline)lines.push('', 'Sistem değerlendirmesi: '+dashboardData.aiAnalysis.headline);
+  }
+  lines.push('', 'Not: Veriler tamamlanmış günlük kapanışlardır; emir veya kişisel yatırım tavsiyesi değildir.');
+  return lines.join('\n');
+}
+async function handleTelegramUpdate(update) {
+  const msg=update&&update.message, chat=msg&&msg.chat&&msg.chat.id;
+  if(!chat||!msg.text)return;
+  const command=String(msg.text).trim().split(/\\s+/)[0].split('@')[0].toLowerCase();
+  if(command==='/start'||command==='/help'){
+    const intro=telegramChatId&&String(chat)!==telegramChatId
+      ?'Bu bot özel olarak yapılandırılmış. Erişim iznin yok.'
+      :('Finance Radar AI botu hazır.\nTelegram Chat ID: '+chat+'\n'+(telegramChatId?'Komutlar: /rapor, /bist, /piyasalar, /durum':'Kurulum için Render Environment bölümüne TELEGRAM_CHAT_ID = '+chat+' ekle; sonra botu yeniden başlat. Token değerini kimseyle paylaşma.'));
+    await telegramSend(chat,intro);return;
+  }
+  if(!telegramChatId||String(chat)!==telegramChatId){await telegramSend(chat,'Bot henüz kişisel Chat ID ile yapılandırılmadı. /start komutuyla Chat ID bilgisini al.');return;}
+  if(command==='/rapor'||command==='/bist'||command==='/piyasalar'){
+    if(!dashboardData){refreshDashboard();await telegramSend(chat,'Piyasa verileri hazırlanıyor. Birkaç dakika sonra /rapor komutunu tekrar gönder.');return;}
+    await telegramSend(chat,telegramReport(command==='/bist'?'bist':command==='/piyasalar'?'markets':'all')||'Rapor henüz hazır değil.');return;
+  }
+  if(command==='/durum'){
+    await telegramSend(chat,'Finance Radar AI çalışıyor.\nWeb: https://finance-radar-ai.onrender.com\nVeri: '+(dashboardData?'hazır':'ilk yükleme bekleniyor')+'\nKaynak: tamamlanmış günlük kapanışlar.');return;
+  }
+  await telegramSend(chat,'Komutlar: /rapor · /bist · /piyasalar · /durum');
+}
+async function configureTelegramWebhook() {
+  if(!telegramToken)return;
+  try {
+    const url='https://finance-radar-ai.onrender.com'+telegramWebhookPath;
+    const result=await telegramApi('setWebhook',{url,allowed_updates:['message']});
+    console.log('[telegram] webhook configured:',!!result);
+  } catch(error) { console.warn('[telegram] webhook setup failed:',String(error&&error.message||error).slice(0,120)); }
+}
+
 const server=http.createServer(async(req,res)=>{
   const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Access-Control-Allow-Origin':'*'};
+
+  if(telegramWebhookPath&&req.method==='POST'&&req.url===telegramWebhookPath){
+    let raw='';req.on('data',chunk=>{raw+=chunk;if(raw.length>1000000)req.destroy();});
+    req.on('end',async()=>{try{const update=JSON.parse(raw||'{}');await handleTelegramUpdate(update);res.writeHead(200,{'Content-Type':'text/plain'});res.end('ok');}catch(error){console.warn('[telegram] update failed:',String(error&&error.message||error).slice(0,120));if(!res.headersSent){res.writeHead(200,{'Content-Type':'text/plain'});res.end('ok');}}});
+    return;
+  }
+
   if(req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
   if(req.url==='/api/datacedar/status'){
     const checks=[...dataCedarChecks.values()];
@@ -884,7 +953,7 @@ function validateFrontendScripts() {
   scripts.forEach((match,i)=>new vm.Script(match[1],{filename:'public/index.html:inline-script-'+(i+1)}));
   console.log('[smoke] '+scripts.length+' frontend inline script(s) parsed successfully');
 }
-server.listen(PORT,'0.0.0.0',()=>{validateFrontendScripts();console.log('Finance Radar listening on '+PORT);scheduleDailyAiCheck();refreshDashboard();});async function safeUsCpi() {
+server.listen(PORT,'0.0.0.0',()=>{validateFrontendScripts();console.log('Finance Radar listening on '+PORT);scheduleDailyAiCheck();refreshDashboard();configureTelegramWebhook();});async function safeUsCpi() {
   return cached('macro:us-cpi',async()=>{
     try {
       const year=new Date().getUTCFullYear();
