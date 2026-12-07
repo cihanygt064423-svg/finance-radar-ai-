@@ -124,7 +124,7 @@ function renderSimulation(m,ai,reset=false){
  document.getElementById('sim-return').className=pnl>=0?'sim-positive':'sim-negative';
  const date=new Date(state.startedAt).toLocaleString('tr-TR');
  put('sim-status','Başlangıç: '+date+' · '+state.positions.length+' hisse · Nakit: '+money(state.cash)+(hasMissing?' · Eksik pozisyonlarda son bilinen fiyat kullanıldı; toplam tahminidir':''));
- put('sim-note','Kural: Yalnızca sunucunun AL olarak onayladığı, menkul kıymet kimliği ve bağımsız fiyat doğrulaması tamamlanmış BIST hisseleri alınır; kendi teknik puanıyla yeni AL sinyali üretilmez. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü nakit akışı, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Bağımsız fiyat kaynağı bağlanmadığı sürece sistem AL işlemi açmaz. Eksik fiyatlarda son bilinen fiyat kullanılır; toplam tahminidir. Kayıt bu tarayıcıda saklanır.');');
+ put('sim-note','Kural: Yalnızca sunucunun AL olarak onayladığı, menkul kıymet kimliği ve bağımsız fiyat doğrulaması tamamlanmış BIST hisseleri alınır; kendi teknik puanıyla yeni AL sinyali üretilmez. Hisse başına en fazla 16.000 TL ayrılır; kalan para nakitte tutulur. Alış ve varsayımsal satışta işlem başına %0,1 komisyon varsayılır. Temettü nakit akışı, vergi ve fiyat kayması dahil değildir. Sonuç, başlangıçtan beri elde tutma simülasyonudur; geriye dönük test veya getiri vaadi değildir. Bağımsız fiyat kaynağı bağlanmadığı sürece sistem AL işlemi açmaz. Eksik fiyatlarda son bilinen fiyat kullanılır; toplam tahminidir. Kayıt bu tarayıcıda saklanır.');
 }
 
 const SIGNAL_KEY='finance-radar-signal-history-v1';
@@ -312,7 +312,6 @@ function runHistoricalBacktest(m){
   const byStock=new Map();test.forEach(x=>{if(!byStock.has(x.symbol))byStock.set(x.symbol,[]);byStock.get(x.symbol).push(x.ret);});
   const stockMeans=[...byStock.entries()].map(([symbol,vals])=>({symbol,avg:vals.length?vals.reduce((sum,v)=>sum+v,0)/vals.length:null,gain:vals.reduce((sum,v)=>sum+Math.max(0,v),0),count:vals.length}));
   const strategyAvg=avg(test);
-  const groupedAvg=test.length?stockMeans.reduce((sum,x)=>sum+x.avg*x.count,0)/test.length:null;
     const profitable=stockMeans.filter(x=>x.avg>0).length,totalGain=stockMeans.reduce((sum,x)=>sum+x.gain,0);
   const top3=stockMeans.slice().sort((a,b)=>b.gain-a.gain).slice(0,3).reduce((sum,x)=>sum+x.gain,0);
   const concentration=totalGain>0?top3/totalGain*100:null;
