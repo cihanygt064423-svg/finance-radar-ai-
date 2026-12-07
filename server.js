@@ -158,8 +158,10 @@ function assessDataCedarMatch(record,bars,sid) {
   if(!rows.length) return {verified:false,status:'unavailable',reason:'DataCedar günlük bar bulunamadı',sid};
   const newest=[...rows].sort((a,b)=>Number(b.ts_ms)-Number(a.ts_ms))[0];
   const externalClose=Number(newest.close), yahooClose=Number(record.price);
-  const externalTime=new Date(Number(newest.ts_ms)).toISOString();
-  const yahooDate=String(record.time||'').slice(0,10), externalDate=externalTime.slice(0,10);
+  const externalTime=new Date(Number(newest.ts_ms));
+  const exchangeTimeZone=String(record.symbol||'').endsWith('.IS')?'Europe/Istanbul':'America/New_York';
+  const externalDate=new Intl.DateTimeFormat('en-CA',{timeZone:exchangeTimeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(externalTime);
+  const yahooDate=String(record.time||'').slice(0,10);
   const currency=String(record.currency||'').toUpperCase();
   const externalCurrency=String((record.symbol||'').endsWith('.IS')?'TRY':'USD');
   const diffPct=Number.isFinite(externalClose)&&yahooClose>0?Math.abs(externalClose/yahooClose-1)*100:null;
@@ -225,7 +227,7 @@ async function runDataCedarVerification(records) {
         if(message==='SYMBOL_NOT_FOUND'&&batch.length>1) {
           // Tek bir geçersiz ticker tüm 3'lü paketi düşürmesin; sorunlu sembolü izole et.
           for(let j=0;j<batch.length;j++) {
-            if(j>0) await wait(1100);
+            await wait(1200);
             const x=batch[j];
             try {
               const single=await dataCedarBatch([x.sid]);
@@ -898,7 +900,3 @@ server.listen(PORT,'0.0.0.0',()=>{validateFrontendScripts();console.log('Finance
       catch(fredError) {
         console.warn('[macro] FRED CPI fallback failed:',String(fredError&&fredError.message||fredError).slice(0,160));
         return {ok:false,error:'ABD TÜFE verisi BLS ve FRED kaynaklarından alınamadı'};
-      }
-    }
-  },3600000);
-}
