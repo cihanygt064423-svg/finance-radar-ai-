@@ -665,7 +665,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
     'Günlük kapanış verisi olduğunu ve bunun kişisel yatırım tavsiyesi olmadığını belirt.',
     'Veri:',
     JSON.stringify(snapshot)
-  ].join('\\n\\n');
+  ].join('\n\n');
   try {
     const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash','gemini-2.0-flash'];
     let models=preferredModels;
@@ -715,7 +715,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
       }
       let structured=null;
       try {
-        const jsonMatch=textValue.match(/\\{[\\s\\S]*\\}/);
+        const jsonMatch=textValue.match(/\{[\s\S]*\}/);
         if(jsonMatch) structured=JSON.parse(jsonMatch[0]);
       } catch(parseError) {
         console.warn('[ai] structured response parse failed; AI virtual portfolio picks disabled');
