@@ -13,9 +13,9 @@
 @media(max-width:760px){.span-4,.span-6,.span-8{grid-column:span 12}.hero h2{font-size:21px}.wrap{padding:14px 10px 30px}.top{align-items:flex-start}.status{max-width:135px;text-align:center}.card{padding:12px}}
 .market-ticker{margin:0 0 14px;padding:12px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,#12263b,#0d1a2a);box-shadow:0 8px 22px rgba(0,0,0,.14)}.ticker-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 2px 9px;color:var(--cyan);font-size:10px;letter-spacing:1.2px}.ticker-head span{color:var(--muted);font-size:9px;letter-spacing:0}.ticker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}.ticker-tile{min-width:0;padding:10px 9px;border:1px solid #2a4058;border-radius:10px;background:rgba(6,17,29,.65)}.ticker-tile span{display:block;color:var(--muted);font-size:9px;font-weight:750;letter-spacing:.3px;white-space:nowrap}.ticker-tile strong{display:block;margin:5px 0 2px;font-size:clamp(13px,1.45vw,18px);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ticker-tile small{display:block;font-size:9px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ticker-tile small.up{color:var(--green)}.ticker-tile small.down{color:var(--red)}@media(max-width:900px){.ticker-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}@media(max-width:520px){.market-ticker{padding:9px}.ticker-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.ticker-tile{padding:9px}.ticker-tile strong{font-size:16px}}
 .news-ticker{margin:0 0 14px;display:flex;align-items:center;gap:12px;overflow:hidden;border:1px solid #2b465e;border-radius:11px;background:linear-gradient(90deg,#142b40,#0d1b2b);min-height:42px;padding:0 12px}
-.news-ticker-label{flex:0 0 auto;color:#65d6cf;font-size:10px;font-weight:850;letter-spacing:.8px}
-.news-ticker-window{min-width:0;overflow:hidden;position:relative;flex:1}
-.news-ticker-track{display:flex;width:max-content;align-items:center;animation:news-scroll 65s linear infinite}
+.news-ticker-label{flex:0 0 auto;color:#65d6cf;font-size:10px;font-weight:850;letter-spacing:.8px;border:0;background:transparent;padding:8px 0;cursor:pointer;white-space:nowrap}.news-ticker-label:hover{color:#fff}.news-ticker-label span{font-size:13px;margin-left:4px}
+.news-ticker-window{min-width:0;overflow-x:auto;overflow-y:hidden;position:relative;flex:1;scrollbar-width:thin;scrollbar-color:#42617f transparent;touch-action:pan-x;cursor:grab}.news-ticker-window:active{cursor:grabbing}.news-ticker-window::-webkit-scrollbar{height:3px}.news-ticker-window::-webkit-scrollbar-thumb{background:#42617f;border-radius:4px}
+.news-ticker-track{display:flex;width:max-content;align-items:center;animation:news-scroll 65s linear infinite;will-change:transform}
 .news-ticker:hover .news-ticker-track,.news-ticker:focus-within .news-ticker-track{animation-play-state:paused}
 .news-ticker-group{display:flex;align-items:center;flex:0 0 auto}
 .news-ticker-item{border:0;background:none;color:#e8f1fa;font:600 11px/1.2 inherit;white-space:nowrap;padding:13px 18px;cursor:pointer}
@@ -48,9 +48,9 @@
 <article class="ticker-tile" id="ticker-gramGold"><span>GRAM ALTIN</span><strong id="ticker-gramGold-value">—</strong><small id="ticker-gramGold-change">Veri bekleniyor</small></article>
 <article class="ticker-tile" id="ticker-gramSilver"><span>GRAM GÜMÜŞ</span><strong id="ticker-gramSilver-value">—</strong><small id="ticker-gramSilver-change">Veri bekleniyor</small></article>
 </div></section>
-<section class="news-ticker" aria-label="Son haberler"><b class="news-ticker-label">SON HABERLER</b><div class="news-ticker-window" id="news-ticker-window"><div class="news-ticker-track" id="news-ticker-track"><div class="news-ticker-group" id="news-ticker-primary"><span class="news-ticker-item">Haberler yükleniyor…</span></div><div class="news-ticker-group" id="news-ticker-copy" aria-hidden="true"></div></div></div></section>
+<section class="news-ticker" aria-label="Son haberler"><button class="news-ticker-label" id="news-ticker-toggle" type="button" aria-expanded="false">SON HABERLER <span id="news-toggle-mark">＋</span></button><div class="news-ticker-window" id="news-ticker-window"><div class="news-ticker-track" id="news-ticker-track"><div class="news-ticker-group" id="news-ticker-primary"><span class="news-ticker-item">Haberler yükleniyor…</span></div><div class="news-ticker-group" id="news-ticker-copy" aria-hidden="true"></div></div></div></section>
 <dialog class="news-dialog" id="news-dialog"><div class="news-dialog-meta" id="news-dialog-meta"></div><h2 id="news-dialog-title"></h2><p id="news-dialog-summary"></p><div class="news-dialog-actions"><a id="news-dialog-link" href="#" target="_blank" rel="noopener noreferrer">Orijinal haberi aç ↗</a><button type="button" id="news-dialog-close">Kapat</button></div></dialog>
-<section class="grid">
+<section class="card news-full-list" id="news-full-list" hidden><div class="head"><h3>Tüm haberler</h3><span class="tag" id="news-count">—</span></div><div id="news-list" class="rows"><div class="empty">Haberler yükleniyor</div></div></section><section class="grid">
 <article class="card span-12" id="free-technical-card"><div class="head"><h3>ÜCRETSİZ TEKNİK TARAMA</h3><span class="tag" id="free-status">Kural tabanlı · ücretsiz</span></div><div id="free-headline" class="metric" style="font-size:15px">BIST ve ABD hisseleri analiz ediliyor</div><div id="free-text" class="placeholder ai-summary">Ücretsiz teknik tarama hazırlanıyor.</div><div id="free-meta" class="placeholder">SMA20/50 · RSI · momentum · hacim</div><div id="data-quality" class="placeholder">Veri kalitesi hesaplanıyor…</div><div id="free-recommendations"></div></article>
 <article class="card ai span-12" id="generative-ai-card"><div class="head"><h3>YAPAY ZEKÂ ANALİZİ</h3><span class="tag" id="ai-status">Gemini ücretsiz katman · bekleniyor</span></div><div id="ai-headline" class="metric" style="font-size:15px">Üretken AI piyasa değerlendirmesi hazırlanıyor</div><div id="ai-text" class="placeholder ai-summary">Veri taraması tamamlandığında yapay zekâ yorumu burada gösterilecek.</div><div id="ai-meta" class="placeholder">AI yorumu, ücretsiz teknik taramadan ayrı gösterilir.</div></article>
 <article class="card span-4" id="index-bist"><div class="head"><h3>BIST 100</h3><span class="tag">Borsa İstanbul</span></div><div id="bist100" class="metric">—</div><div id="bist100-meta" class="placeholder">Veri bekleniyor</div></article>
@@ -348,9 +348,27 @@ function renderSignalTracker(){
  put('sig-status','Son 40 sinyal gösteriliyor · '+pending+' sinyalin takip süreci devam ediyor · '+incomplete+' eski sinyalde 750 mumluk veri penceresi yetersiz · Yerel kayıt');
 }
 
+let newsDragState=null,newsResumeHandle=null;
+function setupNewsManualScroll(){
+ const win=document.getElementById('news-ticker-window'),track=document.getElementById('news-ticker-track');
+ const resume=()=>{
+  clearTimeout(newsResumeHandle);
+  newsResumeHandle=setTimeout(()=>{track.style.animation='';track.style.transform='';win.scrollLeft=0;},4500);
+ };
+ win.addEventListener('pointerdown',e=>{
+  clearTimeout(newsResumeHandle);track.style.animation='none';track.style.transform='none';
+  if(e.pointerType==='mouse'){newsDragState={x:e.clientX,left:win.scrollLeft};win.setPointerCapture(e.pointerId);}
+ });
+ win.addEventListener('pointermove',e=>{
+  if(newsDragState){win.scrollLeft=newsDragState.left-(e.clientX-newsDragState.x);}
+ });
+ const end=()=>{if(newsDragState){newsDragState=null;resume();}else resume();};
+ win.addEventListener('pointerup',end);win.addEventListener('pointercancel',end);win.addEventListener('mouseleave',()=>{if(newsDragState){newsDragState=null;resume();}});
+ win.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){win.scrollLeft+=e.deltaY;e.preventDefault();}track.style.animation='none';track.style.transform='none';clearTimeout(newsResumeHandle);resume();},{passive:false});
+}
 function renderNewsTicker(news){
- const primary=document.getElementById('news-ticker-primary'),copy=document.getElementById('news-ticker-copy'),track=document.getElementById('news-ticker-track');
- primary.innerHTML='';copy.innerHTML='';
+ const primary=document.getElementById('news-ticker-primary'),copy=document.getElementById('news-ticker-copy'),track=document.getElementById('news-ticker-track'),list=document.getElementById('news-list');
+ primary.innerHTML='';copy.innerHTML='';list.innerHTML='';
  const valid=[];
  (news||[]).forEach(n=>{
   let url;try{url=new URL(String(n.link||''));}catch(_){return;}
@@ -361,11 +379,23 @@ function renderNewsTicker(news){
  const make=(item,index)=>{const b=document.createElement('button');b.type='button';b.className='news-ticker-item';b.textContent=item.title;b.dataset.newsIndex=String(index);return b;};
  valid.forEach((n,i)=>primary.append(make(n,i)));
  valid.forEach((n,i)=>copy.append(make(n,i)));
- if(!valid.length){const empty=document.createElement('span');empty.className='news-ticker-item';empty.textContent='Şu anda gösterilecek haber bulunmuyor.';primary.append(empty);copy.append(empty.cloneNode(true));}
+ valid.forEach(n=>{
+  const item=document.createElement('div');item.className='newsitem';
+  const a=document.createElement('a');a.href=n.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent=n.title;
+  const summary=document.createElement('small');summary.textContent=(n.summary?n.summary+' · ':'')+n.source+' · '+n.published;
+  item.append(a,summary);list.append(item);
+ });
+ if(!valid.length){const empty=document.createElement('span');empty.className='news-ticker-item';empty.textContent='Şu anda gösterilecek haber bulunmuyor.';primary.append(empty);copy.append(empty.cloneNode(true));list.innerHTML='<div class="empty">Hisse odaklı haber bulunamadı.</div>';}
+ put('news-count',valid.length+' haber');
  track.style.animationDuration=Math.max(35,valid.reduce((sum,n)=>sum+n.title.length*.16,0))+'s';
  primary.onclick=event=>{const b=event.target.closest('[data-news-index]');if(b)openNewsDetail(valid[Number(b.dataset.newsIndex)]);};
  copy.onclick=primary.onclick;
 }
+document.getElementById('news-ticker-toggle').addEventListener('click',()=>{
+ const panel=document.getElementById('news-full-list'),button=document.getElementById('news-ticker-toggle'),open=panel.hidden;
+ panel.hidden=!open;button.setAttribute('aria-expanded',String(open));put('news-toggle-mark',open?'−':'＋');
+ if(open)panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+});
 function openNewsDetail(n){
  if(!n)return;
  put('news-dialog-meta',n.source+' · '+n.published);
@@ -375,6 +405,7 @@ function openNewsDetail(n){
  const dialog=document.getElementById('news-dialog');if(!dialog.open)dialog.showModal();
 }
 document.getElementById('news-dialog-close').addEventListener('click',()=>document.getElementById('news-dialog').close());
+setupNewsManualScroll();
 async function load(){try{const r=await fetch('/api/dashboard',{cache:'no-store'});if(!r.ok)throw Error('dashboard');const d=await r.json(),m=d.market||{};const incomingAi=d.aiAnalysis;const savedAi=readSavedAi();if(incomingAi&&incomingAi.status==='ok')saveSuccessfulAi(incomingAi);const displayAi=(incomingAi&&incomingAi.status==='ok')?incomingAi:(savedAi?{...savedAi,status:'cached',headline:savedAi.headline||'Son kaydedilen Gemini analizi'}:incomingAi);currentMarket=m;currentAi=displayAi;currentFreeTechnical=d.freeTechnicalAnalysis;renderTicker(m);renderMovers('bist-gainers',m.bistMovers?.gainers);renderMovers('bist-losers',m.bistMovers?.losers);renderMovers('us-gainers',m.usMovers?.gainers);renderMovers('us-losers',m.usMovers?.losers);put('bist-coverage','Veri '+(m.bistMovers?.coverage||0)+'/'+(m.bistMovers?.total||0));put('us-coverage','Veri '+(m.usMovers?.coverage||0)+'/'+(m.usMovers?.total||0));renderAi(displayAi,m,currentFreeTechnical);renderDataQuality(d.dataQuality);renderSimulation(m,currentAi,false,currentFreeTechnical);renderNewsTicker(d.news||[]);put('data-footer','Son veri kontrolü: '+new Date(d.updatedAt).toLocaleString('tr-TR')+' · Fiyatlar sağlayıcı gecikmesine tabi · Yatırım tavsiyesi değildir.');}catch(e){put('data-footer','Veri bağlantısı hazırlanıyor; kısa süre sonra yeniden denenecek.');}}
 document.getElementById('sim-reset').addEventListener('click',()=>currentMarket&&renderSimulation(currentMarket,currentAi,true));
 load();setInterval(load,60000);
