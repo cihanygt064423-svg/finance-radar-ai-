@@ -654,16 +654,18 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
   const prompt=[
     'Sen Finance Radar AI içinde çalışan, temkinli ve kanıta bağlı bir piyasa analistisin.',
     'Yalnızca aşağıdaki JSON verisini kullan. Webden bilgi uydurma; veri içinde olmayan fiyat, haber, bilanço, hedef fiyat veya olay ekleme.',
-    'Türkçe, kısa ama analitik bir günlük değerlendirme yaz. Şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
-    'Endeks yönü, hisselerin RSI/momentum/hacim ve SMA konumları arasındaki uyumu veya çelişkiyi yorumla.',
-    'Yalnızca JSON içinde independentPriceVerified=true, identityValid=true ve securityTypeVerified=true olan hisseleri yorumla. securityTypeSource alanı, tür doğrulamasının Yahoo quoteType veya önceden tanımlı hisse evreni eşleşmesiyle yapıldığını belirtir. Bu şartları sağlayan hisse yoksa açıkça hisse bazlı teknik doğrulama yapılamadığını yaz; başka hisse ekleme.',
+    'ÇIKTIYI SADECE geçerli JSON olarak döndür; Markdown kod çiti veya JSON dışı açıklama ekleme.',
+    'JSON şeması: {"analysis":"Türkçe günlük piyasa analizi metni","recommendations":[{"asset":"verideki BIST sembolü","action":"AL veya BEKLE veya SAT","confidence":0-100,"reason":"yalnızca verilen verilere dayalı kısa gerekçe"}]}.',
+    'analysis alanında şu başlıkları kullan: GENEL PİYASA, BIST, ABD PİYASALARI, ÖNE ÇIKANLAR, RİSKLER VE TAKİP.',
+    'recommendations alanında yalnızca JSON içindeki BIST hisselerinden en fazla 5 sembol seç. Sembolü tam olarak verideki gibi yaz. Her sembol için AL, BEKLE veya SAT kararı ver. Yalnızca birden fazla gösterge aynı yönde güçlü ve tutarlıysa AL kullan; emin değilsen BEKLE. SAT yalnızca açık zayıflık varsa.',
+    'Bu öneriler yalnızca sanal portföy stratejisini ölçmek içindir; gerçek emir veya kişisel yatırım tavsiyesi değildir. Kesin getiri, başarı olasılığı, garanti, uydurma hedef/stop fiyatı verme.',
+    'Yalnızca independentPriceVerified=true, identityValid=true, securityTypeVerified=true olan hisseleri öner. Bu şartları sağlamayanları dışarıda bırak. securityTypeSource alanı, tür doğrulamasının Yahoo quoteType veya önceden tanımlı hisse evreni eşleşmesiyle yapıldığını belirtir.',
     'Her hisse için yalnızca verilen sayısal göstergeleri kullan. Dış haberlerden veya ezberinden fiyat, RSI, SMA, yüzde değişim, şirket olayı ve tedbir bilgisi ekleme. Haber başlığı JSON içinde yoksa o haberden söz etme.',
     'Fiyat kapanışının bağımsız kaynağı, tarihi ve farkı JSON içinde verilmiştir; doğrulama işaretini kesinlikle değiştirme.',
-    'Kesin AL/SAT emri, garanti, başarı olasılığı veya uydurma hedef/stop fiyatı verme. Teknik görünümü senaryo ve risk olarak anlat.',
     'Günlük kapanış verisi olduğunu ve bunun kişisel yatırım tavsiyesi olmadığını belirt.',
     'Veri:',
     JSON.stringify(snapshot)
-  ].join('\n\n');
+  ].join('\\n\\n');
   try {
     const preferredModels=['gemini-3.5-flash-lite','gemini-3.5-flash','gemini-2.5-flash','gemini-2.0-flash'];
     let models=preferredModels;
@@ -711,16 +713,35 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         lastError=detail;
         continue;
       }
-      console.log('[ai] Gemini response successful; model='+model+'; characters='+textValue.length);
+      let structured=null;
+      try {
+        const jsonMatch=textValue.match(/\\{[\\s\\S]*\\}/);
+        if(jsonMatch) structured=JSON.parse(jsonMatch[0]);
+      } catch(parseError) {
+        console.warn('[ai] structured response parse failed; AI virtual portfolio picks disabled');
+      }
+      const aiText=structured&&typeof structured.analysis==='string'?structured.analysis:textValue;
+      const rawPicks=structured&&Array.isArray(structured.recommendations)?structured.recommendations:[];
+      const aiPicks=rawPicks.slice(0,5).map(p=>{
+        const asset=String(p&&p.asset||'').toUpperCase().trim();
+        const stock=(market.bistStocks||[]).find(x=>String(x.symbol||'').toUpperCase()===asset||String(x.symbol||'').toUpperCase().replace('.IS','')===asset.replace('.IS',''));
+        if(!stock)return null;
+        const action=['AL','BEKLE','SAT'].includes(String(p.action||'').toUpperCase())?String(p.action).toUpperCase():'BEKLE';
+        return {asset:stock.symbol,companyName:stock.name||stock.symbol,category:'BIST',action,confidence:Math.max(0,Math.min(100,Number(p.confidence)||0)),horizon:'1-5 işlem günü',entry:Number(stock.price).toFixed(2),target:'belirlenmiyor',stop:'belirlenmiyor',reason:String(p.reason||'Gemini gerekçe sunmadı').slice(0,500),risk:'Orta'};
+      }).filter(Boolean);
+      const aiRecommendations=guardRecommendations(aiPicks,market);
+      console.log('[ai] Gemini response successful; model='+model+'; characters='+aiText.length+'; structured BIST picks='+aiRecommendations.length+'; AL='+aiRecommendations.filter(x=>x.action==='AL').length);
       return {
         status:'ok',
         headline:'Gemini AI · günlük piyasa değerlendirmesi',
-        text:textValue.slice(0,10000),
+        text:aiText.slice(0,10000),
         source:'Google Gemini API · ücretsiz katman · '+model,
         updatedAt:new Date().toISOString(),
         model,
         freeAnalysis:ruleBased,
-        recommendations:ruleBased.recommendations||[]
+        recommendations:ruleBased.recommendations||[],
+        aiRecommendations,
+        aiPortfolioEligible:!!structured
       };
     }
     console.warn('[ai] all free Gemini models failed: '+lastError);
