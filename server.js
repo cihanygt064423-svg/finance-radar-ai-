@@ -1189,10 +1189,10 @@ function extractInstitutionalDetails(title,market){
   return {targetPrice:target?Number(target[1].replace(/,/g,'')):null,targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
 async function fetchInstitutionResearch(source){
-  const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:7d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
+  const url='https://news.google.com/rss/search?q='+encodeURIComponent(source.query+' when:30d')+'&hl='+(source.market==='TR'?'tr':'en')+'&gl='+(source.market==='TR'?'TR':'US')+'&ceid='+(source.market==='TR'?'TR:tr':'US:en');
   const xml=await fetchText(url);
   const items=[...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)].map(x=>x[1]);
-  const now=Date.now(),cutoff=now-7*86400000,rows=[];
+  const now=Date.now(),cutoff=now-30*86400000,rows=[];
   for(const item of items){
     const title=xmlTag(item,'title'),link=xmlTag(item,'link'),published=xmlTag(item,'pubDate'),sourceTag=item.match(/<source\b[^>]*url=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source>/i);
     const sourceUrl=sourceTag?xmlText(sourceTag[1]):'';
@@ -1214,11 +1214,15 @@ async function getInstitutionalResearch(){
     try{return {source,rows:await fetchInstitutionResearch(source),error:null};}
     catch(error){console.warn('[institutional] '+source.name+' feed failed:',String(error&&error.message||error).slice(0,120));return {source,rows:[],error:'Kaynak şu an okunamadı'};}
   }));
-  const reports=results.flatMap(x=>x.rows).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));
+  const allReports=results.flatMap(x=>x.rows).sort((a,b)=>Date.parse(b.published)-Date.parse(a.published));
+  const activeCutoff=Date.now()-7*86400000;
+  const reports=allReports.filter(x=>Date.parse(x.published)>=activeCutoff);
+  const archiveReports=allReports.filter(x=>Date.parse(x.published)<activeCutoff);
+  const coverageFor=market=>results.filter(x=>x.source.market===market).map(x=>({institution:x.source.name,available:!x.error,error:x.error,count:x.rows.filter(r=>Date.parse(r.published)>=activeCutoff).length,archiveCount:x.rows.filter(r=>Date.parse(r.published)<activeCutoff).length}));
   const value={updatedAt:new Date().toISOString(),activeWindowDays:7,archiveWindowDays:30,
-    coverage:{TR:results.filter(x=>x.source.market==='TR').map(x=>({institution:x.source.name,available:!x.error,count:x.rows.length})),
-      US:results.filter(x=>x.source.market==='US').map(x=>({institution:x.source.name,available:!x.error,count:x.rows.length}))},
-    reports,sourcePolicy:'Yalnızca kurumun kendi alan adında yayımlanan ve son 7 güne ait içerikler. Başlıkta açıkça yazmayan AL/SAT görüşü, hedef fiyat veya vade üretilmez.'};
+    coverage:{TR:coverageFor('TR'),US:coverageFor('US')},
+    archiveCoverage:{TR:coverageFor('TR'),US:coverageFor('US')},
+    reports,archiveReports,sourcePolicy:'Yalnızca kurumun kendi alan adında yayımlanan, son 30 güne ait içerikler. Son 7 gün aktif listede, 8–30 gün arşivde gösterilir. Başlıkta açıkça yazmayan AL/SAT görüşü, hedef fiyat veya vade üretilmez.'};
   institutionalResearchCache={at:Date.now(),value};return value;
 }
 
