@@ -1150,7 +1150,7 @@ async function configureTelegramWebhook() {
 
 /* Institutional research radar: primary-domain-only, 7-day active window. */
 const institutionSources = [
-  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',researchUrl:'https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/takip-listesi.aspx',extraResearchUrls:['https://arastirma.isyatirim.com.tr/'],query:'site:arastirma.isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
+  {market:'TR',name:'İş Yatırım',domain:'isyatirim.com.tr',researchUrl:'https://www.isyatirim.com.tr/tr-tr/analiz/hisse/Sayfalar/Takip-Listesi.aspx?hl=tr-TR',extraResearchUrls:['https://arastirma.isyatirim.com.tr/'],query:'site:arastirma.isyatirim.com.tr hisse öneri model portföy hedef fiyat'},
   {market:'TR',name:'Garanti BBVA Yatırım',domain:'garantibbvayatirim.com.tr',researchUrl:'https://www.garantibbvayatirim.com.tr/arastirma-raporlari',query:'site:garantibbvayatirim.com.tr hisse öneri hedef fiyat'},
   {market:'TR',name:'Ak Yatırım',domain:'akyatirim.com.tr',researchUrl:'https://www.akyatirim.com.tr/tr/raporlarimiz/ak-yatirim-onerileri',query:'site:akyatirim.com.tr hisse öneri model portföy'},
   {market:'TR',name:'Yapı Kredi Yatırım',domain:'ykyatirim.com.tr',researchUrl:'https://www.ykyatirim.com.tr/hizmetler/arastirma',query:'site:ykyatirim.com.tr hisse öneri hedef fiyat'},
@@ -1184,7 +1184,7 @@ function decodeInstitutionHtml(value){
 }
 function classifyInstitutionalHeadline(title,context=''){
   const t=(String(title||'')+' '+String(context||'')).toLocaleLowerCase('en-US');
-  // Require explicit recommendation language; do not infer a call from generic market commentary.
+  // Classify only the item headline. Surrounding page text often contains unrelated navigation and other stocks.
   if(/\b(sell|underperform|underweight|reduce|downgraded to sell|rating\s*[:=-]?\s*sell|recommendation\s*[:=-]?\s*sell)\b|satış önerisi|sat tavsiyesi|endeks altı getiri/i.test(t))return 'SAT';
   if(/\b(buy|overweight|outperform|initiates\s+.*buy|rating\s*[:=-]?\s*buy|recommendation\s*[:=-]?\s*buy)\b|al tavsiyesi|al önerisi|endeks üstü getiri/i.test(t))return 'AL';
   if(/\b(hold|equal.weight|neutral|market.perform|rating\s*[:=-]?\s*hold|recommendation\s*[:=-]?\s*hold)\b|tut tavsiyesi|nötr/i.test(t))return 'TUT';
@@ -1195,7 +1195,7 @@ function extractInstitutionalDetails(title,market,context=''){
   const target=text.match(/(?:target(?: price)?|price target|hedef fiyat(?:ı)?|kar al|take profit|tp)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
   const stop=text.match(/(?:stop loss|zarar durdur|stop)\s*[:：-]?\s*(?:\$|₺|TRY\s*)?([0-9][0-9,.]*)/i);
   const horizon=text.match(/(\d{1,2})\s*[- ]?(day|week|month|year|gün|hafta|ay|yıl)/i);
-  const ticker=market==='US'?(String(title||'').match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(String(title||'').match(/\b([A-Z]{4,5})\b/)||[])[1]||(String(context||'').match(/(?:hisse|kod|ticker)\s*[:：-]\s*([A-Z]{4,5})\b/i)||[])[1]||null;
+  const ticker=market==='US'?(String(title||'').match(/\(([A-Z]{1,5})\)/)||[])[1]||null:(String(title||'').match(/^\s*([A-Z]{4,5})\b/)||[])[1]||(String(title||'').match(/\(([A-Z]{4,5})\)/)||[])[1]||null;
   const number=x=>x?Number(x[1].replace(/,/g,'')):null;
   return {targetPrice:number(target),stopPrice:number(stop),targetCurrency:market==='US'?'USD':'TRY',horizon:horizon?horizon[0]:null,ticker};
 }
@@ -1221,7 +1221,7 @@ function parseInstitutionHtml(source,html){
     const date=parseInstitutionDate(context)||parseInstitutionDate(title);
     if(!date||date.getTime()<cutoff||date.getTime()>now+86400000)continue;
     const detail=extractInstitutionalDetails(title,source.market,context);
-    const action=classifyInstitutionalHeadline(title,context);
+    const action=classifyInstitutionalHeadline(title);
     rows.push({id:crypto.createHash('sha1').update(source.name+'|'+url+'|'+date.toISOString()).digest('hex').slice(0,16),
       market:source.market,institution:source.name,title,url,published:date.toISOString(),
       action,...detail,sourceDomain:source.domain,publisher:source.name,
