@@ -187,12 +187,26 @@ async function dataCedarBatch(sids) {
 function assessDataCedarMatch(record,bars,sid) {
   const rows=Array.isArray(bars)?bars:[];
   if(!rows.length) return {verified:false,status:'unavailable',reason:'DataCedar günlük bar bulunamadı',sid};
-  const newest=[...rows].sort((a,b)=>Number(b.ts_ms)-Number(a.ts_ms))[0];
-  const externalClose=Number(newest.close), yahooClose=Number(record.price);
-  const externalTime=new Date(Number(newest.ts_ms));
   const exchangeTimeZone=String(record.symbol||'').endsWith('.IS')?'Europe/Istanbul':'America/New_York';
-  const externalDate=new Intl.DateTimeFormat('en-CA',{timeZone:exchangeTimeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(externalTime);
+  const formatDate=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:exchangeTimeZone,year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(Number(ts)));
+  const datedRows=rows
+    .filter(x=>Number.isFinite(Number(x.ts_ms))&&Number.isFinite(Number(x.close)))
+    .map(x=>({...x,sessionDate:formatDate(x.ts_ms)}))
+    .sort((a,b)=>Number(b.ts_ms)-Number(a.ts_ms));
+  if(!datedRows.length) return {verified:false,status:'unavailable',reason:'DataCedar bar verisi geçersiz',sid};
   const yahooDate=String(record.time||'').slice(0,10);
+  const newest=datedRows[0];
+  // Compare like-for-like trading sessions. A newer vendor bar must not be
+  // compared with an older Yahoo close merely because it is the newest bar.
+  const matchedBar=datedRows.find(x=>x.sessionDate===yahooDate);
+  if(!matchedBar) return {
+    verified:false,status:'unavailable',sid,yahooDate,
+    externalLatestDate:newest.sessionDate,
+    externalDates:datedRows.map(x=>x.sessionDate),
+    reason:'DataCedar aynı işlem gününe ait kapanış barı döndürmedi; fiyat karşılaştırması yapılmadı'
+  };
+  const externalClose=Number(matchedBar.close), yahooClose=Number(record.price);
+  const externalDate=matchedBar.sessionDate;
   const currency=String(record.currency||'').toUpperCase();
   const externalCurrency=String((record.symbol||'').endsWith('.IS')?'TRY':'USD');
   const diffPct=Number.isFinite(externalClose)&&yahooClose>0?Math.abs(externalClose/yahooClose-1)*100:null;
@@ -201,11 +215,11 @@ function assessDataCedarMatch(record,bars,sid) {
   const priceMatch=Number.isFinite(diffPct)&&diffPct<=0.5;
   const verified=dateMatch&&currencyMatch&&priceMatch;
   return {
-    verified,status:verified?'verified': 'mismatch',sid,
+    verified,status:verified?'verified':'mismatch',sid,
     yahooDate,externalDate,dateMatch,currencyMatch,
     yahooClose,externalClose,diffPct:Number.isFinite(diffPct)?Number(diffPct.toFixed(4)):null,
     externalCurrency,reason:verified?'Tarih, para birimi ve kapanış fiyatı eşleşti':
-      (!dateMatch?'Son işlem tarihi eşleşmedi':!currencyMatch?'Para birimi eşleşmedi':'Kapanış farkı %0,5 sınırını aştı')
+      (!currencyMatch?'Para birimi eşleşmedi':'Aynı işlem günündeki kapanış farkı %0,5 sınırını aştı')
   };
 }
 function applyDataCedarChecks(market) {
