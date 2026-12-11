@@ -836,6 +836,7 @@ async function getAiAnalysis(market,macro={},news=[],ruleBased={}) {
         freeAnalysis:ruleBased,
         recommendations:ruleBased.recommendations||[],
         aiRecommendations,
+        usAiRecommendations,
         aiPortfolioEligible:!!structured
       };
     }
