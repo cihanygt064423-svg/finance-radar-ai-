@@ -187,18 +187,21 @@ function renderAi(ai,market,freeData){
  const aiEl=document.getElementById('ai-recommendations');
  if(aiEl){
   aiEl.innerHTML='';
-  const picks=Array.isArray(ai.aiRecommendations)?ai.aiRecommendations:[];
-  const heading=document.createElement('div');heading.className='market-heading';heading.textContent='GEMINI HİSSE KARARLARI · BIST';aiEl.append(heading);
-  if(!picks.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Gemini bu raporda doğrulanmış BIST hissesi için işlem sinyali üretmedi. Nakit korunuyor.';aiEl.append(empty);}
-  picks.forEach(r=>{
-   const card=document.createElement('div');card.className='recommendation';
-   const top=document.createElement('div');top.className='rec-top';
-   const title=document.createElement('b');title.textContent=(r.companyName?r.companyName+' · ':'')+String(r.asset||'').replace('.IS','');
-   const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent='İşlem '+(r.action||'BEKLE')+' · Analiz '+(r.analyticalStance||'NÖTR')+' '+(r.analyticalScore??r.confidence??'—')+'/100';
-   top.append(title,badge);
-   const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Kapanış: '+(r.entry||'belirlenemiyor')+' · Vade: '+(r.horizon||'1-5 işlem günü')+'\nAnaliz: '+(r.reason||'Gerekçe sunulmadı')+'\nTakip koşulu: '+(r.watchTrigger||'—')+' · Risk: '+(r.risk||'Belirtilmedi')+(r.action==='BEKLE'?'\nNot: Analitik görüş, bağımsız fiyat/kimlik kontrolü tamamlanmadan sanal işlem sinyaline dönüşmez.':'');
-   card.append(top,detail);aiEl.append(card);
-  });
+  const renderAiGroup=(label,picks,emptyText)=>{
+   const heading=document.createElement('div');heading.className='market-heading';heading.textContent='GEMINI HİSSE KARARLARI · '+label;aiEl.append(heading);
+   if(!picks.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=emptyText;aiEl.append(empty);}
+   picks.forEach(r=>{
+    const card=document.createElement('div');card.className='recommendation';
+    const top=document.createElement('div');top.className='rec-top';
+    const title=document.createElement('b');title.textContent=(r.companyName?r.companyName+' · ':'')+String(r.asset||'').replace('.IS','');
+    const badge=document.createElement('span');badge.className='action '+(r.action==='SAT'?'sell':r.action==='BEKLE'?'wait':'');badge.textContent='İşlem '+(r.action||'BEKLE')+' · Analiz '+(r.analyticalStance||'NÖTR')+' '+(r.analyticalScore??r.confidence??'—')+'/100';
+    top.append(title,badge);
+    const detail=document.createElement('div');detail.className='rec-detail';detail.textContent='Kapanış: '+(r.entry||'belirlenemiyor')+' · Vade: '+(r.horizon||'1-5 işlem günü')+'\nAnaliz: '+(r.reason||'Gerekçe sunulmadı')+'\nTakip koşulu: '+(r.watchTrigger||'—')+' · Risk: '+(r.risk||'Belirtilmedi')+(r.action==='BEKLE'?'\nNot: Analitik görüş, bağımsız fiyat/kimlik kontrolü tamamlanmadan sanal işlem sinyaline dönüşmez.':'');
+    card.append(top,detail);aiEl.append(card);
+   });
+  };
+  renderAiGroup('BIST',Array.isArray(ai.aiRecommendations)?ai.aiRecommendations:[],'Gemini bu raporda doğrulanmış BIST hissesi için işlem sinyali üretmedi. Nakit korunuyor.');
+  renderAiGroup('ABD',Array.isArray(ai.usAiRecommendations)?ai.usAiRecommendations:[],'Gemini bu raporda doğrulanmış ABD hissesi için işlem sinyali üretmedi.');
  }
 }
 function renderDataQuality(q){
