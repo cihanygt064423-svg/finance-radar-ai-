@@ -1397,7 +1397,7 @@ const server=http.createServer(async(req,res)=>{
   if(req.url==='/health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end('ok');}
   if(req.url==='/api/datacedar/status'){
     const checks=[...dataCedarChecks.values()];
-    res.writeHead(200,headers);return res.end(JSON.stringify({...dataCedarStatus,checkedSymbols:checks.length,verifiedSymbols:checks.filter(x=>x.verified).map(x=>x.sid),failedSymbols:checks.filter(x=>!x.verified).slice(0,30)}));
+    res.writeHead(200,headers);return res.end(JSON.stringify({...dataCedarStatus,checkedSymbols:checks.length,verifiedSymbols:checks.filter(x=>x.verified).map(x=>x.sid),failedSymbols:checks.filter(x=>!x.verified).slice(0,30).map(x=>({sid:x.sid,reason:x.reason||x.status,yahooDate:x.yahooDate||null,externalLatestDate:x.externalLatestDate||null,externalDates:x.externalDates||[]}))}));
   }
   if(req.url==='/api/institutional-research'){
     try{const data=await getInstitutionalResearch();res.writeHead(200,headers);return res.end(JSON.stringify(data));}
